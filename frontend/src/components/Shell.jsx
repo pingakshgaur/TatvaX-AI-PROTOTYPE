@@ -1,5 +1,5 @@
 import {
-  BookOpen, Brain, ClipboardCheck, ClipboardList, Languages, LayoutGrid, Library, ListChecks, Menu, ShieldCheck, Smartphone, Sparkles,
+  BookOpen, Brain, ClipboardCheck, ClipboardList, Languages, LayoutGrid, Library, ListChecks, Menu, MessageSquareText, ShieldCheck, Smartphone, Sparkles,
 } from "lucide-react";
 import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -48,7 +48,7 @@ function useCounts(user, version, path) {
   return counts;
 }
 
-function Sidebar({ open, counts, onNavigate, onPhone }) {
+function Sidebar({ open, counts, onNavigate, onPhone, onFeedback }) {
   const { t, user, app } = useApp();
   const location = useLocation();
   const learnActive = location.pathname.startsWith("/learn") || location.pathname === "/subjects";
@@ -95,6 +95,10 @@ function Sidebar({ open, counts, onNavigate, onPhone }) {
       <button type="button" className="nav-link sidebar-phone" style={{ "--nav-color": "var(--c-leaf)" }} onClick={() => { onNavigate(); onPhone(); }}>
         <Smartphone size={17} strokeWidth={1.75} aria-hidden="true" />
         <span>{t("on_your_phone")}</span>
+      </button>
+      <button type="button" className="nav-link sidebar-phone" style={{ "--nav-color": "var(--c-coral)" }} onClick={() => { onNavigate(); onFeedback(); }}>
+        <MessageSquareText size={17} strokeWidth={1.75} aria-hidden="true" />
+        <span>{t("feedback")}</span>
       </button>
       <ThemeSwitch />
     </aside>
@@ -176,7 +180,7 @@ export default function Shell() {
     <ShellContext.Provider value={{ setCrumbs, openAccount, openFeedback, openPhone }}>
       <a className="skip-link" href="#main">Skip to content</a>
       <div className={`shell${fullBleed ? " full-bleed" : ""}`} ref={shellRef}>
-        <Sidebar open={menuOpen} counts={counts} onNavigate={() => setMenuOpen(false)} onPhone={openPhone} />
+        <Sidebar open={menuOpen} counts={counts} onNavigate={() => setMenuOpen(false)} onPhone={openPhone} onFeedback={openFeedback} />
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <div className={`main-column${app.demo ? " has-demo" : ""}`}>
           <header className="topbar">
@@ -199,7 +203,7 @@ export default function Shell() {
                 <span className="dot" aria-hidden="true" />
                 <span className="label">{app.ai_enabled ? t("ai_online") : t("ai_offline")}</span>
               </span>
-              <ProfileMenu onAccount={openAccount} onPhone={openPhone} />
+              <ProfileMenu onAccount={openAccount} onPhone={openPhone} onFeedback={openFeedback} />
             </div>
           </header>
           {app.demo && <DemoBar />}

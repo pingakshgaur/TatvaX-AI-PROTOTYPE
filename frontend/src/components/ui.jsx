@@ -71,6 +71,8 @@ export function Panel({ title, actions, children, tight = false, className = "" 
 
 export function Dialog({ open, onClose, title, wide = false, className = "", children }) {
   const ref = useRef(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const { t } = useApp();
 
   useEffect(() => {
@@ -85,7 +87,10 @@ export function Dialog({ open, onClose, title, wide = false, className = "", chi
       ref={ref}
       className={`dialog${wide ? " wide" : ""}${className ? ` ${className}` : ""}`}
       aria-label={title}
-      onClose={onClose}
+      // The browser fires "close" a moment after any close, including ours when `open` turns false.
+      // Only a close the person made (Escape) is reported: otherwise switching from one dialog to
+      // another (Settings -> Send feedback) would shut the new one as soon as it opened.
+      onClose={() => { if (openRef.current) onClose(); }}
       onClick={(event) => { if (event.target === ref.current) onClose(); }}
     >
       {open && (

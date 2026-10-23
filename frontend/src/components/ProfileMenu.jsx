@@ -1,6 +1,6 @@
 // The student's avatar in the top bar: level ring and streak, opening a short menu with
 // their level, today's goal, a glance at their to-do list, settings, progress and sign-out.
-import { ArrowRight, BarChart3, Check, Flame, ListChecks, LogIn, LogOut, Plus, Settings, Smartphone, UserPlus } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Flame, ListChecks, LogIn, LogOut, MessageSquareText, Plus, Settings, Smartphone, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -29,7 +29,7 @@ export function AvatarRing({ progress = 0, initial, color }) {
   );
 }
 
-export default function ProfileMenu({ onAccount, onPhone }) {
+export default function ProfileMenu({ onAccount, onPhone, onFeedback }) {
   const { user, signOut, notify, t, progressVersion } = useApp();
   const [open, setOpen] = useState(false);
   const [stats, setStats] = useState(null);
@@ -193,6 +193,10 @@ export default function ProfileMenu({ onAccount, onPhone }) {
             <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onPhone(); }}>
               <span className="mi-icon" style={{ background: "var(--c-leaf)" }}><Smartphone size={16} /></span> {t("on_your_phone")}
               <span className="mi-meta">Install, QR code</span>
+            </button>
+            <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onFeedback(); }}>
+              <span className="mi-icon" style={{ background: "var(--c-coral)" }}><MessageSquareText size={16} /></span> {t("feedback")}
+              <span className="mi-meta">Tell us what to improve</span>
             </button>
             {registered && (
               <>
