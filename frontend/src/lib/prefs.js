@@ -2,7 +2,7 @@
 // reading answers aloud, and the daily to-do reminder. Kept in this browser (like the theme), so a
 // shared school computer can be set up for one class without touching anyone's account.
 
-const KEYS = { textSize: "tatvax.textsize", motion: "tatvax.motion", autoRead: "tatvax.autoread", reminders: "tatvax.reminders" };
+const KEYS = { textSize: "tatvax.textsize", reduceMotion: "tatvax.motion", autoRead: "tatvax.autoread", reminders: "tatvax.reminders" };
 export const PREF_KEYS = Object.values(KEYS);
 
 export const TEXT_SIZES = ["small", "normal", "large", "larger"];
@@ -18,7 +18,7 @@ function write(key, value) {
 
 export const getPrefs = () => ({
   textSize: TEXT_SIZES.includes(read(KEYS.textSize)) ? read(KEYS.textSize) : "normal",
-  reduceMotion: read(KEYS.motion) === "reduce",
+  reduceMotion: read(KEYS.reduceMotion) === "reduce",
   autoRead: read(KEYS.autoRead) === "on",
   reminders: read(KEYS.reminders) !== "off",
 });
