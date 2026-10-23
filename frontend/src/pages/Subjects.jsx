@@ -77,7 +77,7 @@ function SubjectCard({ subject, stats, index }) {
       )}
 
       <div className="ac-actions">
-        <Link className="btn btn-tone" to={`/learn/${subject.slug}`}><MessageSquareText size={15} /> {t("open")} tutor</Link>
+        <Link className="btn btn-tone" to={`/learn/${subject.slug}`}><MessageSquareText size={15} /> {t("ask_about")}</Link>
         <Link className="btn btn-secondary" to={`/assessments/${subject.slug}`}><ClipboardCheck size={15} /> {t("nav_quiz")}</Link>
         <Link className="btn btn-ghost" to={`/notes/${subject.slug}`}><BookOpen size={15} /> Notes</Link>
         <a className="icon-btn bordered" href={`/print/notes/${subject.slug}`} target="_blank" rel="noopener"

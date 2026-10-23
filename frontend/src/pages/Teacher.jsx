@@ -155,7 +155,7 @@ function ContentEditor({ selected }) {
         : await api(`/api/admin/documents/${encodeURIComponent(slug)}`, { method: "PUT", body });
       await reloadApp();
       library.reload();
-      notify("Notes saved", { detail: "The tutor uses them from the next question.", kind: "success" });
+      notify("Notes saved", { detail: "The AI Companion uses them from the next question.", kind: "success" });
       if (isNew) navigate(`/teacher/content/${res.document.slug}`);
       else { setDoc(res.document); setForm(res.document); }
     } catch (err) {
@@ -228,7 +228,7 @@ function ContentEditor({ selected }) {
               {preview
                 ? <div className="panel" style={{ minHeight: 460 }}><div className="panel-body"><Markdown source={form.body} /></div></div>
                 : <textarea className="textarea code-editor" id="doc-body" value={form.body} onChange={update("body")} spellCheck />}
-              <span className="hint">Use <code>## Chapter</code> headings and <code>**Topic**</code> lines. The AI tutor answers from these notes
+              <span className="hint">Use <code>## Chapter</code> headings and <code>**Topic**</code> lines. The AI Companion answers from these notes
                 {(doc?.kind || form.kind) === "helpdesk" ? " and never invents school details that aren't written here." : "."}</span>
             </div>
             <p className="form-error" role="alert">{error}</p>
@@ -241,7 +241,7 @@ function ContentEditor({ selected }) {
       )}
 
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete document">
-        <p>Delete “{doc?.title}”? Students will no longer see these notes and the tutor will stop using them.</p>
+        <p>Delete “{doc?.title}”? Students will no longer see these notes and the AI Companion will stop using them.</p>
         <div className="dialog-footer">
           <button className="btn btn-secondary" type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
           <button className="btn btn-danger" type="button" onClick={remove}><Trash2 size={15} /> Delete</button>
@@ -302,8 +302,8 @@ export default function TeacherConsole() {
     <>
       <PageHeader eyebrow={t("group_admin")} title={t("teacher_title")}
         lede={app.ai_enabled
-          ? `AI tutor: ${app.ai_model} via ${app.ai_provider}`
-          : <>The AI tutor is off, so students receive answers from the study notes. <Link to="/teacher/ai">Connect an AI provider</Link> (NVIDIA, Gemini and Groq have free tiers) to turn it on.</>} />
+          ? `AI Companion: ${app.ai_model} via ${app.ai_provider}`
+          : <>The AI Companion's AI provider is off, so answers come from the study notes and the school's data. <Link to="/teacher/ai">Connect an AI provider</Link> (NVIDIA, Gemini and Groq have free tiers) to turn it on.</>} />
       <nav className="tabs" aria-label={t("teacher_title")}>
         {tabs.map(([name, Icon, label]) => (
           <Link key={name} to={`/teacher/${name}`} className={name === tab ? "active" : ""} aria-current={name === tab ? "page" : undefined}>

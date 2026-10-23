@@ -120,7 +120,7 @@ def test_the_base_role_controls_what_learners_can_do(app):
     keep = [p for p in base["permissions"] if p not in ("ask_tutor", "take_assessments")]
     assert owner.patch(f"/api/admin/roles/{base['id']}", json={"permissions": keep}).status_code == 200
     blocked = student.post("/api/chat", json={"message": "What is a fraction?", "mode": "subject", "subject": "mathematics"})
-    assert blocked.status_code == 403 and "ask the tutor" in blocked.get_json()["error"]
+    assert blocked.status_code == 403 and "ask the ai companion" in blocked.get_json()["error"].lower()
     assert student.post("/api/quiz", json={"subjects": ["science"], "count": 3}).status_code == 403
     assert app.test_client().post("/api/quiz", json={"subjects": ["science"], "count": 3}).status_code == 403  # guests too
     ask(teacher, "What is a fraction?")  # the Teacher role has its own learning permissions

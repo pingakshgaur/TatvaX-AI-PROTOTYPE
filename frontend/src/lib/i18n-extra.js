@@ -77,3 +77,45 @@ const NAV_26 = {
 for (const [code, [review, assignments]] of Object.entries(NAV_26)) {
   EXTRA_STRINGS[code] = { ...EXTRA_STRINGS[code], nav_review: review, nav_assignments: assignments };
 }
+
+// 2.8: phones. The bottom tab bar's "More" and the "TatvaX on your phone" entry.
+const NAV_28 = {
+  en: ["More", "On your phone"], hi: ["और", "फ़ोन पर"], bn: ["আরও", "ফোনে"], mr: ["आणखी", "फोनवर"],
+  te: ["మరిన్ని", "ఫోన్‌లో"], ta: ["மேலும்", "தொலைபேசியில்"], gu: ["વધુ", "ફોન પર"], kn: ["ಇನ್ನಷ್ಟು", "ಫೋನ್‌ನಲ್ಲಿ"],
+  ml: ["കൂടുതൽ", "ഫോണിൽ"], pa: ["ਹੋਰ", "ਫ਼ੋਨ 'ਤੇ"], or: ["ଅଧିକ", "ଫୋନରେ"], as: ["অধিক", "ফোনত"],
+  ur: ["مزید", "فون پر"], ne: ["थप", "फोनमा"], sa: ["अधिकम्", "दूरवाण्याम्"], gom: ["आनीक", "फोनाचेर"],
+};
+for (const [code, [more, phone]] of Object.entries(NAV_28)) {
+  EXTRA_STRINGS[code] = { ...EXTRA_STRINGS[code], nav_more: more, on_your_phone: phone };
+}
+
+// 2.8: TatvAI for teachers and school leaders (a staff assistant rather than a tutor).
+const STAFF_KEYS = ["welcome_staff", "welcome_leader", "welcome_staff_subject", "staff_placeholder", "staff_composer_note",
+  "staff_hero_eyebrow", "staff_hero_title", "staff_hero_sub", "staff_hero_placeholder"];
+const STAFF_ROWS = {
+  en: [
+    "Hi, I'm TatvAI, your AI Companion for teaching. I can plan lessons, make worksheets with answer keys, write report card remarks and messages to parents, and show you how your students are doing.",
+    "Hi, I'm TatvAI, your AI Companion for running the school. Ask me for performance summaries, the students and subjects that need attention, circulars, meeting agendas and plans.",
+    "Teaching {subject}? I can plan a lesson, make a worksheet or test with an answer key, suggest activities and show you how your students are doing.",
+    "Ask for a lesson plan, a class report, a message to parents…",
+    "TatvAI can make mistakes. Check names, numbers and dates before you share anything.",
+    "TatvAI for teachers and principals",
+    "Plan, teach and lead, with your AI Companion",
+    "Lesson plans, worksheets, report card remarks, messages to parents and your school's results, in 16 Indian languages.",
+    "Ask for a lesson plan, a class report or a message to parents",
+  ],
+  hi: [
+    "नमस्ते, मैं TatvAI हूँ, पढ़ाने में आपका AI साथी। मैं पाठ योजना, उत्तर कुंजी के साथ वर्कशीट, रिपोर्ट कार्ड टिप्पणियाँ और अभिभावकों के लिए संदेश बना सकता हूँ, और बता सकता हूँ कि आपके विद्यार्थी कैसा कर रहे हैं।",
+    "नमस्ते, मैं TatvAI हूँ, स्कूल चलाने में आपका AI साथी। मुझसे प्रदर्शन सारांश, ध्यान देने वाले विद्यार्थी और विषय, परिपत्र, बैठक का एजेंडा और योजनाएँ माँगें।",
+    "{subject} पढ़ा रहे हैं? मैं पाठ योजना, उत्तर कुंजी के साथ वर्कशीट या टेस्ट बना सकता हूँ और बता सकता हूँ कि विद्यार्थी कैसा कर रहे हैं।",
+    "पाठ योजना, कक्षा रिपोर्ट या अभिभावकों के लिए संदेश माँगें…",
+    "TatvAI से गलती हो सकती है। कुछ भी साझा करने से पहले नाम, अंक और तारीखें जाँच लें।",
+    "स्कूल के काम में आपका AI साथी",
+    "योजना बनाएँ, पढ़ाएँ और आगे बढ़ाएँ, TatvAI के साथ",
+    "पाठ योजनाएँ, वर्कशीट, रिपोर्ट कार्ड टिप्पणियाँ, अभिभावकों के लिए संदेश और आपके स्कूल के परिणाम, 16 भारतीय भाषाओं में।",
+    "पाठ योजना, कक्षा रिपोर्ट या अभिभावकों के लिए संदेश माँगें",
+  ],
+};
+for (const [code, values] of Object.entries(STAFF_ROWS)) {
+  EXTRA_STRINGS[code] = { ...EXTRA_STRINGS[code], ...Object.fromEntries(STAFF_KEYS.map((key, i) => [key, values[i]])) };
+}

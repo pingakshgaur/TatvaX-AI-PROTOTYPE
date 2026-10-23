@@ -9,7 +9,7 @@ import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
 import { copyText } from "../lib/clipboard.js";
 import { can } from "../lib/permissions.js";
-import { canListen, listen, speak } from "../lib/voice.js";
+import { explainVoiceProblem, listen, speak, voiceProblem } from "../lib/voice.js";
 
 const MAX = 3000;
 const HISTORY_KEY = "tatvax.translations";
@@ -79,14 +79,22 @@ export default function Translate() {
 
   const dictate = () => {
     if (stopRef.current) { stopRef.current(); return; }
-    if (!canListen) { notify(t("voice_unsupported"), { kind: "error" }); return; }
+    const problem = voiceProblem(app);
+    if (problem) { explainVoiceProblem(problem, { app, notify, unsupported: t("voice_unsupported") }); return; }
     const code = source === "auto" ? lang : source;
     try {
       setListening(true);
       stopRef.current = listen(languageInfo(code).speech, {
+        app,
+        language: code,
         onInterim: setText,
         onFinal: setText,
-        onError: (code) => { if (code !== "no-speech" && code !== "aborted") notify(`Voice input error: ${code}`, { kind: "error" }); },
+        onError: (err) => {
+          if (err === "switched") notify("This browser's speech service didn't answer, so TatvaX will listen for you instead. Tap the microphone again.", { duration: 6000 });
+          else if (err === "server") notify("TatvaX couldn't understand the recording right now. Try again, or type.", { kind: "error" });
+          else if (err === "not-allowed") notify("Microphone access is blocked. Allow it from the icon in the browser's address bar.", { kind: "error" });
+          else if (err !== "no-speech" && err !== "aborted") notify(`Voice input error: ${err}`, { kind: "error" });
+        },
         onEnd: () => { stopRef.current = null; setListening(false); },
       });
     } catch {
@@ -155,7 +163,7 @@ export default function Translate() {
                 <button className="icon-btn" type="button" aria-label={t("copy")}
                   onClick={() => copyText(result.text).then(() => notify(t("copied")), (err) => notify(err.message, { kind: "error" }))}><Copy size={16} /></button>
                 <button className="btn btn-sm" type="button" onClick={() => navigate(`/learn/all?q=${encodeURIComponent(result.text)}`)}>
-                  <MessageSquareText size={14} /> Ask the tutor
+                  <MessageSquareText size={14} /> Ask AI Companion
                 </button>
               </>
             )}

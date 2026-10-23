@@ -12,6 +12,7 @@ import { Dialog, InlineMarkdown, Loading, Markdown, Meter, PageHeader, Panel } f
 import { useApp } from "../context/AppContext.jsx";
 import addTodo, { tomorrow } from "../lib/addTodo.js";
 import { api } from "../lib/api.js";
+import { useSwipe, useWakeLock, vibrate } from "../lib/mobile.js";
 import { can } from "../lib/permissions.js";
 
 const KEYS = ["A", "B", "C", "D"];
@@ -181,8 +182,9 @@ export function PracticeRunner({ quiz, onFinish }) {
   const started = useRef(Date.now());
   const nextRef = useRef(null);
   const total = quiz.questions.length;
+  useWakeLock(true); // phones: the screen stays on while reading a question
 
-  useEffect(() => { if (result) nextRef.current?.focus(); }, [result]);
+  useEffect(() => { if (result) nextRef.current?.focus({ preventScroll: true }); }, [result]);
 
   const choose = async (choice) => {
     setBusy(true);
@@ -194,6 +196,7 @@ export function PracticeRunner({ quiz, onFinish }) {
       setResult({ ...res, choice });
       setAnswers((list) => [...list, { ...res, choice }]);
       setCombo((c) => (res.correct ? c + 1 : 0));
+      vibrate(res.correct ? "correct" : "incorrect");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -276,6 +279,8 @@ export function ExamRunner({ quiz, onFinish }) {
   const deadline = useRef(Date.now() + (initialLeft ?? 0) * 1000);
   const started = useRef(Date.now() - (quiz.progress?.elapsed_s ?? 0) * 1000);
   const submitted = useRef(false);
+  const swipeRef = useRef(null);
+  useWakeLock(true);
   useEffect(() => {
     try { localStorage.setItem(draftKey(quiz.id), JSON.stringify(choices)); } catch { /* storage unavailable */ }
   }, [choices, quiz.id]);
@@ -304,9 +309,11 @@ export function ExamRunner({ quiz, onFinish }) {
   choicesRef.current = choices;
   useEffect(() => {
     if (!quiz.time_limit) return undefined;
+    let warned = false;
     const timer = setInterval(() => {
       const remaining = Math.ceil((deadline.current - Date.now()) / 1000);
       setLeft(remaining);
+      if (remaining <= 30 && remaining > 0 && !warned) { warned = true; vibrate("warning"); }
       if (remaining <= 0) {
         clearInterval(timer);
         submit(choicesRef.current);
@@ -315,7 +322,15 @@ export function ExamRunner({ quiz, onFinish }) {
     return () => clearInterval(timer);
   }, [quiz.time_limit, submit]);
 
-  const pick = (i) => setChoices((list) => list.map((c, j) => (j === index ? (c === i ? null : i) : c)));
+  const pick = (i) => {
+    vibrate("tap");
+    setChoices((list) => list.map((c, j) => (j === index ? (c === i ? null : i) : c)));
+  };
+  // Phones: swipe left or right on the question to move between questions.
+  useSwipe(swipeRef, (direction) => {
+    if (direction === "left" && index < total - 1) setIndex(index + 1);
+    else if (direction === "right" && index > 0) setIndex(index - 1);
+  });
   const toggleFlag = () => setFlags((set) => {
     const next = new Set(set);
     if (next.has(index)) next.delete(index);
@@ -324,7 +339,7 @@ export function ExamRunner({ quiz, onFinish }) {
   });
 
   return (
-    <div className="assessment">
+    <div className="assessment" ref={swipeRef}>
       <div className="runner-top">
         <span className="eyebrow">{t("question_of", { n: index + 1, total })}</span>
         <Meter value={answered / total} label={`${answered} of ${total} answered`} />
@@ -417,7 +432,7 @@ export function Results({ quiz, outcome, onRestart, onRetry, review: reviewing =
   };
 
   const firstSubject = quiz.subjects[0]?.slug || "all";
-  // The tutor takes questions of up to 2000 characters, so list as many mistakes as fit.
+  // The AI Companion takes questions of up to 2000 characters, so list as many mistakes as fit.
   let explainText = "I answered these questions incorrectly. Please explain each one simply:";
   let listed = 0;
   for (const w of wrong) {

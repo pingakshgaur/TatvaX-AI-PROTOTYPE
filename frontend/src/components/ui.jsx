@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { useApp } from "../context/AppContext.jsx";
+import { prefersReducedMotion } from "../lib/prefs.js";
 
 // The Markdown and maths renderer is a large download, so it loads the first time it is needed;
 // until then the text is shown as it is.
@@ -68,7 +69,7 @@ export function Panel({ title, actions, children, tight = false, className = "" 
   );
 }
 
-export function Dialog({ open, onClose, title, wide = false, children }) {
+export function Dialog({ open, onClose, title, wide = false, className = "", children }) {
   const ref = useRef(null);
   const { t } = useApp();
 
@@ -82,7 +83,7 @@ export function Dialog({ open, onClose, title, wide = false, children }) {
   return (
     <dialog
       ref={ref}
-      className={`dialog${wide ? " wide" : ""}`}
+      className={`dialog${wide ? " wide" : ""}${className ? ` ${className}` : ""}`}
       aria-label={title}
       onClose={onClose}
       onClick={(event) => { if (event.target === ref.current) onClose(); }}
@@ -136,7 +137,7 @@ export function CountUp({ value, duration = 900 }) {
   const from = useRef(0);
   useEffect(() => {
     const target = Number(value) || 0;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setShown(target); from.current = target; return undefined; }
+    if (prefersReducedMotion()) { setShown(target); from.current = target; return undefined; }
     let frame;
     const start = performance.now();
     const begin = from.current;

@@ -9,6 +9,7 @@ import { CountUp, EmptyState, InlineMarkdown, Loading, Markdown, PageHeader, Pan
 import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
 import { daysFromToday } from "../lib/format.js";
+import { vibrate } from "../lib/mobile.js";
 import useUndoableDelete from "../lib/useUndoableDelete.js";
 
 const KEYS = ["A", "B", "C", "D"];
@@ -30,7 +31,7 @@ function dueText(due) {
 }
 
 function Session({ cards, onDone }) {
-  const { app, celebrate } = useApp();
+  const { app, celebrate, notify } = useApp();
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,10 @@ function Session({ cards, onDone }) {
       const res = await api(`/api/review/${card.id}`, { method: "POST", body: { choice } });
       setResult({ ...res, choice });
       setTally((t) => ({ right: t.right + res.correct, wrong: t.wrong + !res.correct, xp: t.xp + res.xp_gained, mastered: t.mastered + res.mastered }));
+      vibrate(res.correct ? "correct" : "incorrect");
       if (res.xp_gained) celebrate({ xp_gained: res.xp_gained });
+    } catch (err) {
+      notify(err.message, { kind: "error" });
     } finally {
       setBusy(false);
     }

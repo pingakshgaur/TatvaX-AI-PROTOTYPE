@@ -54,7 +54,7 @@ def build_config(overrides: dict | None = None) -> dict:
         "DATABASE": os.environ.get("TATVAX_DATABASE") or str(instance_dir / "tatvax.db"),
         "CONTENT_DIR": Path(os.environ.get("TATVAX_CONTENT_DIR") or PROJECT_ROOT / "content"),
         "FRONTEND_DIST": Path(os.environ.get("TATVAX_FRONTEND_DIST") or PROJECT_ROOT / "frontend" / "dist"),
-        # The AI tutor uses a free NVIDIA API key, entered in the teacher console or set here.
+        # The AI Companion uses a free NVIDIA API key, entered in the teacher console or set here.
         # TATVAX_AI=off disables it entirely (study-notes answers only).
         "AI_ALLOWED": _env_bool("TATVAX_AI", True),
         "SHARED_RATE_LIMIT": bool(_env_bool("TATVAX_SHARED_RATE_LIMIT", False)),
@@ -64,9 +64,18 @@ def build_config(overrides: dict | None = None) -> dict:
         # Without an AI provider, translation falls back to free public web services (Google's
         # translate endpoint, then MyMemory), which receive the text. TATVAX_WEB_TRANSLATION=off stops that.
         "WEB_TRANSLATION": bool(_env_bool("TATVAX_WEB_TRANSLATION", True)),
+        # Voice input in browsers without their own speech recognition (Brave, for one) sends the
+        # recording to Google's free speech service. TATVAX_WEB_SPEECH=off stops that.
+        "WEB_SPEECH": bool(_env_bool("TATVAX_WEB_SPEECH", True)),
         # Set by `python run.py --demo`: shows the demo bar and allows one-click (passwordless)
         # switching between the demo school's accounts. Never set it on a real school's server.
         "DEMO_MODE": bool(_env_bool("TATVAX_DEMO", False)),
+        # Set by `python run.py --lan`: phones on the same Wi-Fi can open TatvaX, and the app shows
+        # them the address and a QR code. The same port answers on http and https (LAN_HTTPS),
+        # because phones only allow the microphone on https. See tatvax/network.py.
+        "LAN_MODE": bool(_env_bool("TATVAX_LAN", False) or _env_bool("TATVAX_HTTPS", False)),
+        "LAN_HTTPS": bool(_env_bool("TATVAX_HTTPS", False)),
+        "LAN_PORT": int(os.environ.get("PORT", os.environ.get("TATVAX_PORT", "5000"))),
         "CHAT_RATE_LIMIT": int(os.environ.get("TATVAX_CHAT_RATE_LIMIT", "20")),  # messages per minute per user
         "MAX_MESSAGE_CHARS": 2000,
         "MAX_CONTENT_LENGTH": 2 * 1024 * 1024,

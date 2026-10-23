@@ -1,4 +1,4 @@
-"""AI tutor backend with a choice of providers.
+"""The AI Companion's model backend, with a choice of providers.
 
 NVIDIA (the default, free) and most other providers are reached through their OpenAI-compatible
 APIs; Claude goes through Anthropic's own SDK. Every public call raises AIUnavailable when the
@@ -214,7 +214,7 @@ class ProviderState:
 
 class AIService:
     def __init__(self, env_key: str = "", model: str = DEFAULT_MODEL, allowed: bool = True):
-        self.allowed = allowed  # TATVAX_AI=off turns the AI tutor off entirely
+        self.allowed = allowed  # TATVAX_AI=off turns the AI provider off entirely
         self._lock = threading.Lock()
         self._clients: dict = {}
         self.states: dict[str, ProviderState] = {pid: ProviderState(p) for pid, p in PROVIDERS.items()}
@@ -379,7 +379,7 @@ class AIService:
     def _check(self, pid: str) -> ProviderState:
         state = self.states[pid]
         if not self.allowed:
-            raise AIUnavailable("The AI tutor is turned off", permanent=True)
+            raise AIUnavailable("The AI Companion's AI provider is turned off", permanent=True)
         if not state.configured:
             raise AIUnavailable(f"{state.provider.name} isn't set up yet", permanent=True)
         if state.rejected:

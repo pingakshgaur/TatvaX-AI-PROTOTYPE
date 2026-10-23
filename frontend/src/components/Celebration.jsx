@@ -6,6 +6,8 @@ import { useNavigate } from "react-router-dom";
 
 import { useApp } from "../context/AppContext.jsx";
 import { BadgeIcon } from "../lib/badgeIcons.jsx";
+import { vibrate } from "../lib/mobile.js";
+import { prefersReducedMotion } from "../lib/prefs.js";
 
 const GLOW = {
   common: "#16b3a0",
@@ -17,7 +19,7 @@ const GLOW = {
 };
 const CONFETTI = ["#0e9f8e", "#f2a516", "#ef5f4a", "#4f63e0", "#3fa34d", "#a548c7", "#ffffff"];
 const PARTICLES = { common: 90, rare: 130, epic: 170, legendary: 230, level: 220, goal: 150 };
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = prefersReducedMotion;
 
 function playChime(tier) {
   try {
@@ -136,6 +138,7 @@ export default function Celebration() {
   useEffect(() => {
     if (!current) return undefined;
     if (sound) playChime(tier);
+    vibrate("success");
     buttonRef.current?.focus();
     const onKey = (event) => { if (event.key === "Escape") dismissCelebration(); };
     document.addEventListener("keydown", onKey);

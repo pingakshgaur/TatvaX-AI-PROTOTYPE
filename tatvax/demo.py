@@ -97,7 +97,7 @@ QUESTIONS = {
 HELPDESK_QUESTIONS = ["What are the school timings?", "How do I pay the school fees?", "When are the half-yearly exams?",
                       "What facilities does the school have?", "What is the uniform policy?", "How can parents meet teachers?"]
 
-# Conversations in students' own languages, as the AI tutor would answer them (each language's
+# Conversations in students' own languages, as the AI Companion would answer them (each language's
 # chats are used in turn by the students who speak it).
 NATIVE_CHATS = {
     "hi": [("science", "प्रकाश संश्लेषण क्या है?",
@@ -523,13 +523,13 @@ class _School:
 PERSONAS = [
     {"key": "principal", "email": "principal@sunrise.school", "label": "Principal", "role": "Owner",
      "summary": "Runs the school: every permission, including roles and AI settings.", "start": "/teacher/overview",
-     "tour": [["Class analytics", "/teacher/overview"], ["Roles and permissions", "/teacher/roles"],
+     "tour": [["TatvAI as your assistant: a school-wide summary", "/tatvai?q=Give me a school-wide performance summary"], ["Class analytics", "/teacher/overview"], ["Roles and permissions", "/teacher/roles"],
               ["AI provider settings", "/teacher/ai"], ["Study-notes editor", "/teacher/content"],
               ["Students and PDF reports", "/teacher/students"], ["Parent and student feedback", "/teacher/feedback"]]},
     {"key": "teacher", "email": "rahul.verma@sunrise.school", "label": "Teacher", "role": "Teacher",
      "summary": "Mathematics. Sets work and follows the class, but has no AI settings or Roles tab.",
      "start": "/teacher/assignments",
-     "tour": [["Assignments and who has finished", "/teacher/assignments"], ["Students and PDF reports", "/teacher/students"],
+     "tour": [["TatvAI as your assistant: who needs help", "/tatvai?q=Which students need extra help%3F"], ["A lesson plan from TatvAI", "/learn/mathematics?q=Make a lesson plan on fractions for Class 6"], ["Assignments and who has finished", "/teacher/assignments"], ["Students and PDF reports", "/teacher/students"],
               ["Edit the study notes", "/teacher/content"], ["Class analytics", "/teacher/overview"]]},
     {"key": "monitor", "email": "kiran@sunrise.school", "label": "Class Monitor", "role": "Student + Class Monitor",
      "summary": "Class 8. A student whose extra role opens the class analytics, and nothing more.",
@@ -538,7 +538,7 @@ PERSONAS = [
               ["Assignments for Class 8", "/assignments"], ["Progress and leaderboard", "/progress"]]},
     {"key": "star", "email": "aarav@sunrise.school", "label": "Star student", "role": "Student",
      "summary": "Class 8. A 12-day streak, near the top of the leaderboard.", "start": "/",
-     "tour": [["Daily goal and “For today”", "/"], ["Ask the tutor", "/learn/mathematics"],
+     "tour": [["Daily goal and “For today”", "/"], ["Ask the AI Companion", "/learn/mathematics"],
               ["Take an assessment", "/assessments"], ["Assessment history", "/assessments/history"],
               ["Review deck", "/review"], ["Badges, streak and leaderboard", "/progress"],
               ["Teacher's assignments", "/assignments"], ["Study notes", "/notes/science"], ["To-do list", "/todos"],
@@ -667,7 +667,7 @@ def write_accounts(instance_dir: Path) -> Path:
         role = f", {extra[0]}" if extra else ""
         lines.append(f"  {email:<34} {name}  (Class {grade}, {language}, {note}{role})")
     lines += ["", "The school has no AI key, so answers come from the study notes. Add a free key in",
-              "Teacher console > AI settings (signed in as the principal) to show the AI tutor."]
+              "Teacher console > AI settings (signed in as the principal) to show the AI Companion with an AI model."]
     path = instance_dir / "DEMO_ACCOUNTS.txt"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

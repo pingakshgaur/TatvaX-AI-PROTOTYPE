@@ -1,38 +1,9 @@
-import { Languages, LogOut, MessageSquareText, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { applyTheme, useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
+import Settings from "./Settings.jsx";
 import { Dialog } from "./ui.jsx";
-
-const THEMES = [
-  ["system", ["#f5f3ee", "#161a1d", "#0f5a57"]],
-  ["light", ["#f5f3ee", "#ffffff", "#0f5a57"]],
-  ["dark", ["#0f1214", "#1e2327", "#5fb3a8"]],
-  ["warm", ["#f3ecdf", "#fbf7ef", "#7a3e12"]],
-  ["contrast", ["#ffffff", "#000000", "#00474a"]],
-];
-
-function currentTheme(user) {
-  let saved = null;
-  try { saved = localStorage.getItem("tatvax.theme"); } catch { /* unavailable */ }
-  return user?.theme || saved || "system";
-}
-
-function ThemePicker({ value, onChange }) {
-  const { t } = useApp();
-  return (
-    <div className="theme-options" role="group" aria-label={t("theme")}>
-      {THEMES.map(([name, colors]) => (
-        <button key={name} type="button" className="theme-option" aria-pressed={value === name}
-          onClick={() => { onChange(name); applyTheme(name, { animate: true }); }}>
-          <span className="swatches">{colors.map((c) => <i key={c} style={{ background: c }} />)}</span>
-          {t(`theme_${name}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function useSubmit(handler) {
   const [error, setError] = useState("");
@@ -101,76 +72,6 @@ function RegisterForm({ onDone }) {
   );
 }
 
-function SettingsForm({ onDone, onFeedback }) {
-  const { t, app, user, setUser, signOut, notify, lang, setLang, sound, setSound } = useApp();
-  const [theme, setTheme] = useState(currentTheme(user));
-  const registered = user && !user.is_guest;
-  const { error, busy, submit } = useSubmit(async (data) => {
-    const body = { grade: data.grade ? Number(data.grade) : null, theme, daily_goal: Number(data.daily_goal) || 5 };
-    if (registered) {
-      body.name = data.name;
-      body.leaderboard = Boolean(data.leaderboard);
-    }
-    const res = await api("/api/me", { method: "PATCH", body });
-    setUser(res.user);
-    notify("Settings saved", { kind: "success" });
-    onDone();
-  });
-  const signOutHere = async () => {
-    await signOut();
-    notify("Signed out");
-    onDone();
-  };
-  return (
-    <form onSubmit={submit} noValidate>
-      <div className="field settings-language">
-        <label className="label" htmlFor="set-language"><Languages size={14} /> {t("language")}</label>
-        <select className="select" id="set-language" value={lang} onChange={(e) => setLang(e.target.value)}>
-          {app.languages.map((l) => <option key={l.code} value={l.code}>{l.native}{l.code !== "en" ? ` (${l.name})` : ""}</option>)}
-        </select>
-        <span className="hint">TatvaX, its tutor and your assessments use this language. It changes straight away.</span>
-      </div>
-      {registered && (
-        <div className="field"><label className="label" htmlFor="set-name">{t("name")}</label>
-          <input className="input" id="set-name" name="name" defaultValue={user.name} maxLength={40} /></div>
-      )}
-      <div className="field"><label className="label" htmlFor="set-grade">{t("class_grade")}</label>
-        <select className="select" id="set-grade" name="grade" defaultValue={user?.grade ?? ""}>
-          <option value="">Not specified</option>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>Class {g}</option>)}
-        </select>
-        <span className="hint">The tutor adjusts its explanations to your class.</span></div>
-      <div className="field"><label className="label" htmlFor="set-goal">Daily learning goal</label>
-        <select className="select" id="set-goal" name="daily_goal" defaultValue={user?.daily_goal ?? 5}>
-          {[1, 2, 3, 5, 8, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} activit{n === 1 ? "y" : "ies"} a day</option>)}
-        </select>
-        <span className="hint">Questions asked and assessments finished count towards it.</span></div>
-      <div className="field"><span className="label">{t("theme")}</span><ThemePicker value={theme} onChange={setTheme} /></div>
-      <div className="field settings-toggles">
-        <button type="button" className="btn btn-secondary btn-sm" aria-pressed={sound} onClick={() => setSound(!sound)}>
-          {sound ? <Volume2 size={15} /> : <VolumeX size={15} />} Celebration sounds: {sound ? "on" : "off"}
-        </button>
-        {onFeedback && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onDone(); onFeedback(); }}>
-            <MessageSquareText size={15} /> Send feedback
-          </button>
-        )}
-      </div>
-      {registered && (
-        <label className="field" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <input type="checkbox" name="leaderboard" defaultChecked={user.leaderboard} />
-          <span>{t("show_leaderboard")}</span>
-        </label>
-      )}
-      <p className="form-error" role="alert">{error}</p>
-      <div className="dialog-footer" style={{ justifyContent: registered ? "space-between" : "flex-end" }}>
-        {registered && <button className="btn btn-ghost" type="button" onClick={signOutHere}><LogOut size={16} /> {t("sign_out")}</button>}
-        <button className="btn" type="submit" disabled={busy}>{t("save")}</button>
-      </div>
-    </form>
-  );
-}
-
 export function AccountDialog({ open, onClose, initialTab, onFeedback }) {
   const { t, user } = useApp();
   const registered = user && !user.is_guest;
@@ -182,7 +83,7 @@ export function AccountDialog({ open, onClose, initialTab, onFeedback }) {
   const labels = { login: t("sign_in"), register: t("create_account"), settings: t("settings") };
 
   return (
-    <Dialog open={open} onClose={onClose} title={registered ? user.name : t("account")}>
+    <Dialog open={open} onClose={onClose} title={registered ? t("settings") : t("account")} className={tab === "settings" ? "settings-dialog" : ""}>
       {!registered && <p className="hint" style={{ marginTop: 0 }}>{t("guest_note")}</p>}
       {tabs.length > 1 && (
         <div className="segmented" role="group" style={{ marginBottom: 18, display: "flex" }}>
@@ -193,7 +94,7 @@ export function AccountDialog({ open, onClose, initialTab, onFeedback }) {
       )}
       {tab === "login" && <SignInForm onDone={onClose} />}
       {tab === "register" && <RegisterForm onDone={onClose} />}
-      {tab === "settings" && <SettingsForm onDone={onClose} onFeedback={onFeedback} />}
+      {tab === "settings" && <Settings onDone={onClose} onFeedback={onFeedback} />}
     </Dialog>
   );
 }

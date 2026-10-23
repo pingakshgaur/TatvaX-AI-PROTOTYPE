@@ -137,7 +137,7 @@ def test_tutor_falls_back_to_notes_when_the_ai_is_unavailable(app, client):
     events = ask(client, "Explain the BODMAS rule")
     assert events[-1]["engine"] == "library"
     assert "BODMAS" in events[1]["text"]
-    assert "AI tutor is unavailable" in events[1]["text"]
+    assert "AI provider is unavailable" in events[1]["text"]
 
 
 def test_think_filter_hides_reasoning_across_chunks():

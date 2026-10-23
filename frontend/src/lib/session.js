@@ -1,9 +1,10 @@
 // What a device keeps about the person using it. School computers are shared, so when an account
 // signs out (or a different account signs in), everything personal kept in the browser goes:
 // translation history, reminders, quiz drafts and the offline copies of their profile and progress.
-// Device preferences (theme, sound, language) stay.
+// Device preferences (theme, sound, vibration, language, text size, motion, reminders) stay.
 
-const KEEP = new Set(["tatvax.theme", "tatvax.sound", "tatvax.lang"]);
+const KEEP = new Set(["tatvax.theme", "tatvax.sound", "tatvax.haptics", "tatvax.lang", "tatvax.script",
+  "tatvax.textsize", "tatvax.motion", "tatvax.autoread", "tatvax.reminders"]);
 const ACCOUNT_KEY = "tatvax.account";
 const SHARED_API = /^\/api\/library(\/[^/]+)?$/; // the notes themselves, not who has read them
 

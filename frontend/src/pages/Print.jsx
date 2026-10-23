@@ -48,7 +48,7 @@ function Cover({ kind, title, subtitle, tone, rows }) {
     <header className="pd-cover" style={{ "--tone": tone }}>
       <div className="pd-brand">
         <span className="pd-mark" aria-hidden="true">त</span>
-        <span><b>TatvaX</b><small>Multilingual AI tutor</small></span>
+        <span><b>TatvaX</b><small>Multilingual AI Companion</small></span>
         <span className="pd-kind">{kind}</span>
       </div>
       <h1>{title}</h1>

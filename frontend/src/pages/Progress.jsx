@@ -131,7 +131,7 @@ export default function Progress() {
       <div className="grid grid-2 section">
         <Panel title={t("recent_quizzes")} tight>
           {progress.quizzes.length ? (
-            <table className="table">
+            <div className="table-wrap"><table className="table">
               <thead><tr><th>Subject</th><th>Topic</th><th className="num">Score</th><th>Completed</th></tr></thead>
               <tbody>{progress.quizzes.map((q) => (
                 <tr key={q.id}>
@@ -141,12 +141,12 @@ export default function Progress() {
                   <td className="muted small">{timeAgo(q.completed_at)}</td>
                 </tr>
               ))}</tbody>
-            </table>
+            </table></div>
           ) : <div className="panel-body muted">No assessments yet. <Link to="/assessments">{t("start_quiz")}</Link></div>}
         </Panel>
         <Panel title={<h2 id="leaderboard" style={{ scrollMarginTop: 80 }}>{t("leaderboard")}</h2>} tight>
           {leaderboard.length ? (
-            <table className="table">
+            <div className="table-wrap"><table className="table">
               <thead><tr><th className="num">#</th><th>Learner</th><th className="num">{t("level")}</th><th className="num">XP this week</th></tr></thead>
               <tbody>{leaderboard.map((row) => (
                 <tr key={row.id} className={row.id === me ? "highlight" : ""}>
@@ -156,7 +156,7 @@ export default function Progress() {
                   <td className="num">{formatNumber(row.weekly_xp)}</td>
                 </tr>
               ))}</tbody>
-            </table>
+            </table></div>
           ) : <div className="panel-body muted">{t("leaderboard_empty")}</div>}
         </Panel>
       </div>

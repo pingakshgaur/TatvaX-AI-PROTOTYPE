@@ -48,6 +48,10 @@ def bootstrap():
             # What someone with only the base role may do (before they have a profile).
             "base_permissions": sorted(roles.access(db, None)["permissions"]),
             "demo": bool(current_app.config.get("DEMO_MODE")),
+            # Voice input for browsers without their own speech recognition (see /api/stt).
+            "server_speech": bool(current_app.config.get("WEB_SPEECH")),
+            # Started with --lan: the same address also answers on https, which phones need for voice.
+            "lan_https": bool(current_app.config.get("LAN_MODE") and current_app.config.get("LAN_HTTPS")),
         },
         "user": public_user(current_user()),
     }
@@ -175,6 +179,19 @@ def rewind_conversation(conversation_id: int):
     cur = db.execute("DELETE FROM messages WHERE conversation_id = ? AND id >= ?", (conversation_id, message_id))
     db.commit()
     return {"removed": cur.rowcount}
+
+
+@bp.delete("/conversations")
+def clear_conversations():
+    """Delete every TatvAI chat of the signed-in person (Settings > Privacy). Progress, XP and the
+    review deck stay."""
+    user = current_user()
+    if user is None:
+        return {"deleted": 0}
+    db = get_db()
+    deleted = db.execute("DELETE FROM conversations WHERE user_id = ?", (user["id"],)).rowcount
+    db.commit()
+    return {"deleted": deleted}
 
 
 @bp.delete("/conversations/<int:conversation_id>")
@@ -454,6 +471,35 @@ def translate():
     except TranslationError:
         return error("Translation is unavailable right now. Please try again later.", 503)
     return {"text": translated, "engine": engine, "source": source, "target": target}
+
+
+@bp.post("/stt")
+def stt():
+    """Speech to text: {"audio": base64 16 kHz 16-bit mono PCM, "language": code} -> {"text"}."""
+    import base64
+    import binascii
+
+    if not current_app.config.get("WEB_SPEECH"):
+        return error("Voice input through TatvaX is turned off on this server", 503)
+    data = request.get_json(silent=True) or {}
+    try:
+        pcm = base64.b64decode(str(data.get("audio", "")), validate=True)
+    except (binascii.Error, ValueError):
+        return error("The recording couldn't be read")
+    if len(pcm) < speech.SAMPLE_RATE // 5:  # under a tenth of a second
+        return error("The recording is empty")
+    if len(pcm) > speech.MAX_SPEECH_BYTES:
+        return error(f"Recordings can be up to {speech.MAX_SPEECH_SECONDS} seconds long", 413)
+    language = languages.normalize(data.get("language"))
+    user = current_user(create=True)
+    if not limiter.allow(f"stt:{user['id']}", 20):
+        return error("Too many requests. Please wait a minute.", 429)
+    try:
+        text = speech.transcribe(pcm, languages.LANGUAGES[language][2])
+    except speech.SpeechError as exc:
+        log.warning("Speech to text failed: %s", exc)
+        return error("The speech service is unavailable right now. Try again, or type your question.", 503)
+    return {"text": text, "language": language}
 
 
 @bp.post("/tts")

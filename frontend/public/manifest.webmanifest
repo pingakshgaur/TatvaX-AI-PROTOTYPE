@@ -1,13 +1,17 @@
 {
+  "id": "/",
   "name": "TatvaX — learning in every Indian language",
   "short_name": "TatvaX",
-  "description": "A multilingual AI tutor, assessment platform and school help desk for Indian students.",
+  "description": "A multilingual learning platform with TatvAI, an AI Companion for students, teachers and principals.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#f5f3ee",
   "theme_color": "#0f5a57",
   "lang": "en",
+  "dir": "auto",
   "categories": ["education"],
   "icons": [
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
@@ -16,8 +20,14 @@
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Subjects", "url": "/subjects" },
-    { "name": "Assessments", "url": "/assessments" },
-    { "name": "Study notes", "url": "/notes" }
-  ]
+    { "name": "Ask TatvAI", "short_name": "TatvAI", "url": "/tatvai", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Subjects", "url": "/subjects", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Assessments", "url": "/assessments", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Review deck", "short_name": "Review", "url": "/review", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "share_target": {
+    "action": "/tatvai",
+    "method": "GET",
+    "params": { "text": "q" }
+  }
 }

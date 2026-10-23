@@ -92,7 +92,8 @@ function TodayPlan() {
 
 function Title({ text, lang }) {
   // Highlight the second half of the English headline ("in your language").
-  const split = lang === "en" ? text.split(", ") : [text];
+  const cut = lang === "en" ? text.lastIndexOf(", ") : -1;
+  const split = cut > 0 ? [text.slice(0, cut), text.slice(cut + 2)] : [text];
   if (split.length !== 2) return <h1>{text}</h1>;
   return <h1>{split[0]}, <span className="accent">{split[1]}</span></h1>;
 }
@@ -112,9 +113,11 @@ export default function Overview() {
     return () => { live = false; };
   }, [user?.id, progressVersion]);
 
+  const staff = user?.persona === "teacher" || user?.persona === "leader";
   const ask = (event) => {
     event.preventDefault();
-    if (question.trim()) navigate(`/learn/all?q=${encodeURIComponent(question.trim())}`);
+    // Staff questions go to TatvAI, their assistant; learners' to the tutor for all subjects.
+    if (question.trim()) navigate(`${staff ? "/tatvai" : "/learn/all"}?q=${encodeURIComponent(question.trim())}`);
   };
 
   const goal = progress?.goal ?? { done: 0, goal: user?.daily_goal ?? 5 };
@@ -126,14 +129,14 @@ export default function Overview() {
     <>
       <section className="hero">
         <div>
-          <span className="eyebrow">{t("hero_eyebrow")}</span>
-          <Title text={t("hero_title")} lang={lang} />
-          <p className="lede">{t("hero_sub")}</p>
+          <span className="eyebrow">{t(staff ? "staff_hero_eyebrow" : "hero_eyebrow")}</span>
+          <Title text={t(staff ? "staff_hero_title" : "hero_title")} lang={lang} />
+          <p className="lede">{t(staff ? "staff_hero_sub" : "hero_sub")}</p>
           <form className="command-bar" onSubmit={ask} role="search">
-            <label className="sr-only" htmlFor="overview-ask">{t("hero_placeholder")}</label>
+            <label className="sr-only" htmlFor="overview-ask">{t(staff ? "staff_hero_placeholder" : "hero_placeholder")}</label>
             <MessageSquareText size={18} className="muted" aria-hidden="true" />
             <input id="overview-ask" dir="auto" autoComplete="off" maxLength={2000}
-              placeholder={t("hero_placeholder")} value={question} onChange={(e) => setQuestion(e.target.value)} />
+              placeholder={t(staff ? "staff_hero_placeholder" : "hero_placeholder")} value={question} onChange={(e) => setQuestion(e.target.value)} />
             <button className="btn" type="submit" disabled={!question.trim()}>{t("ask")} <ArrowRight size={15} /></button>
           </form>
           <div className="language-ribbon" style={{ marginTop: 14 }}>

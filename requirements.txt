@@ -5,5 +5,7 @@ anthropic>=1.0,<2             # client for Claude, when a teacher chooses Anthro
 gTTS>=2.5,<3                # server-side text-to-speech for languages without a browser voice
 requests>=2.32,<3           # translation fallbacks
 python-dotenv>=1.0,<2       # loads .env in development
+qrcode>=7.4,<9               # QR codes for opening TatvaX on a phone (python run.py --lan)
+cryptography>=42            # the self-signed certificate for python run.py --lan --https
 truststore>=0.10            # use the operating system's certificate store for HTTPS
 gunicorn>=23,<24; sys_platform != "win32"   # production server (Linux/macOS)

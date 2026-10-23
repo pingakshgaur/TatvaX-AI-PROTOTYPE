@@ -1,14 +1,15 @@
 // The student's avatar in the top bar: level ring and streak, opening a short menu with
 // their level, today's goal, a glance at their to-do list, settings, progress and sign-out.
-import { ArrowRight, BarChart3, Check, Flame, ListChecks, LogIn, LogOut, Plus, Settings, UserPlus } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Flame, ListChecks, LogIn, LogOut, Plus, Settings, Smartphone, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
+import { avatarBackground } from "../lib/avatar.js";
 import { formatNumber, schoolToday } from "../lib/format.js";
 
-function AvatarRing({ progress = 0, initial }) {
+export function AvatarRing({ progress = 0, initial, color }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
@@ -23,12 +24,12 @@ function AvatarRing({ progress = 0, initial }) {
           </linearGradient>
         </defs>
       </svg>
-      <span className="face">{initial}</span>
+      <span className="face" style={avatarBackground(color) ? { background: avatarBackground(color) } : undefined}>{initial}</span>
     </span>
   );
 }
 
-export default function ProfileMenu({ onAccount }) {
+export default function ProfileMenu({ onAccount, onPhone }) {
   const { user, signOut, notify, t, progressVersion } = useApp();
   const [open, setOpen] = useState(false);
   const [stats, setStats] = useState(null);
@@ -108,7 +109,7 @@ export default function ProfileMenu({ onAccount }) {
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" className="profile-trigger" aria-haspopup="menu" aria-expanded={open}
         aria-label={`${registered ? user.name : t("guest")}, ${t("level")} ${level}`} onClick={() => setOpen((v) => !v)}>
-        <AvatarRing progress={progress} initial={initial} />
+        <AvatarRing progress={progress} initial={initial} color={user?.avatar_color} />
         <span className="lvl">LV {level}</span>
         {streak > 0 && <span className="streak-pip"><Flame size={13} />{streak}</span>}
       </button>
@@ -117,7 +118,7 @@ export default function ProfileMenu({ onAccount }) {
         <div className="profile-menu" role="menu">
           <div className="profile-head">
             <div className="who">
-              <AvatarRing progress={progress} initial={initial} />
+              <AvatarRing progress={progress} initial={initial} color={user?.avatar_color} />
               <div>
                 <strong>{registered ? user.name : t("guest")}</strong>
                 <span className="sub">
@@ -189,6 +190,10 @@ export default function ProfileMenu({ onAccount }) {
               <span className="mi-icon" style={{ background: "var(--c-saffron)" }}><BarChart3 size={16} /></span> {t("my_progress")}
               <span className="mi-meta">Badges, leaderboard</span>
             </Link>
+            <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onPhone(); }}>
+              <span className="mi-icon" style={{ background: "var(--c-leaf)" }}><Smartphone size={16} /></span> {t("on_your_phone")}
+              <span className="mi-meta">Install, QR code</span>
+            </button>
             {registered && (
               <>
                 <div className="menu-sep" />

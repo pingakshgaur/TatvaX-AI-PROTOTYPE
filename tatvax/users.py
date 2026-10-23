@@ -16,7 +16,10 @@ from .security import client_ip, error, limiter
 bp = Blueprint("users", __name__, url_prefix="/api")
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-THEMES = {"system", "light", "dark", "saffron", "contrast"}
+# "saffron" is the old name of "warm", kept so accounts that saved it still load.
+THEMES = {"system", "light", "dark", "warm", "saffron", "contrast"}
+AVATAR_COLORS = {"teal", "indigo", "saffron", "coral", "plum", "leaf", "sky", "slate"}
+ANSWER_STYLES = {"short", "balanced", "detailed"}
 
 
 def current_user(create: bool = False):
@@ -37,6 +40,8 @@ def current_user(create: bool = False):
 
 
 def public_user(user) -> dict | None:
+    from . import staff  # staff -> reports -> users
+
     if user is None:
         return None
     return {
@@ -45,12 +50,16 @@ def public_user(user) -> dict | None:
         "email": user["email"],
         "role": user["role"],  # "teacher" for anyone whose roles open the teacher console, else "student"
         **roles.public_access(get_db(), user),
+        # "student", "teacher" or "leader": what TatvAI, the AI Companion, is for this person.
+        "persona": staff.persona(get_db(), user),
         "is_guest": bool(user["is_guest"]),
         "language": user["language"],
         "grade": user["grade"],
         "theme": user["theme"],
         "leaderboard": bool(user["leaderboard"]),
         "daily_goal": user["daily_goal"],
+        "avatar_color": user["avatar_color"],
+        "answer_style": user["answer_style"] or "balanced",
         **level_info(user["xp"]),
     }
 
@@ -125,6 +134,14 @@ def update_me():
         updates["theme"] = data["theme"]
     if "leaderboard" in data:
         updates["leaderboard"] = 1 if data["leaderboard"] else 0
+    if "avatar_color" in data:
+        if data["avatar_color"] not in AVATAR_COLORS | {None}:
+            return error("Unknown colour")
+        updates["avatar_color"] = data["avatar_color"]
+    if "answer_style" in data:
+        if data["answer_style"] not in ANSWER_STYLES:
+            return error("Answer length must be short, balanced or detailed")
+        updates["answer_style"] = data["answer_style"]
     if "daily_goal" in data:
         goal = data["daily_goal"]
         if not isinstance(goal, int) or not 1 <= goal <= 50:
@@ -138,6 +155,25 @@ def update_me():
             roles.refresh_cache(db, [user["id"]])  # having a class decides whether staff roles count as staff
         db.commit()
     return {"user": public_user(current_user())}
+
+
+@bp.post("/me/password")
+def change_password():
+    user = current_user()
+    if user is None or user["is_guest"]:
+        return error("Please sign in first", 401)
+    if not limiter.allow(f"auth:{client_ip()}", 10):
+        return error("Too many attempts. Please wait a minute.", 429)
+    data = request.get_json(silent=True) or {}
+    if not check_password_hash(user["password_hash"] or "", str(data.get("current", ""))):
+        return error("Your current password is incorrect", 403)
+    new = str(data.get("new", ""))
+    if len(new) < 8:
+        return error("The new password must be at least 8 characters")
+    db = get_db()
+    db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
+    db.commit()
+    return {"ok": True}
 
 
 @bp.post("/auth/register")

@@ -1,0 +1,361 @@
+/* TatvaX 2.8 — phones and tablets: the bottom tab bar, safe areas around notches and the home
+   indicator, bottom-sheet dialogs, thumb-sized touch targets and the on-screen keyboard. */
+
+:root {
+  --mobile-nav-height: 0px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --keyboard-inset: 0px;
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Screen-reader-only labels are absolutely positioned. Inside a sideways-scrolling box with no
+   positioned ancestor they escape it and stretch the whole page wider than a phone screen. */
+.table-wrap, .prose table, .tabs, .todo-views, .demo-personas, .tr-head { position: relative; }
+html.drawer-open, html.drawer-open body { overflow: hidden; }
+
+/* The sidebar's "On your phone" entry sits above the theme switch. */
+.sidebar-phone { margin: 0 10px 8px; border: none; background: none; width: calc(100% - 20px); cursor: pointer; font: inherit; text-align: left; }
+
+/* ------------------------------------------------------------------ touch screens */
+
+@media (hover: none) and (pointer: coarse) {
+  .btn { min-height: 38px; }
+  .btn.btn-sm { min-height: 34px; }
+  .icon-btn { min-width: 36px; min-height: 36px; }
+  .nav-link { min-height: 42px; }
+  .answer { min-height: 46px; }
+  .qnav button { min-width: 34px; min-height: 34px; }
+  .history-item a { padding-top: 10px; padding-bottom: 10px; }
+  .count-presets button, .lang-chip, .chip, .seg button, .todo-views button { min-height: 34px; }
+  .link-btn { padding-top: 6px; padding-bottom: 6px; }
+  .history-item .icon-btn, .turn-user .prompt-tools { opacity: 1; }
+
+  /* Hover backgrounds stick after a tap on touch screens; show the pressed state instead. */
+  .btn:active, .icon-btn:active, .nav-link:active, .answer:not(:disabled):active, .menu-item:active, .mobile-tab:active { transform: scale(0.97); }
+  .thread, .chat-history-list, .profile-menu, .dialog-body { overscroll-behavior: contain; }
+}
+
+/* iPhones and iPads zoom into any text box under 16px; keep the page still when someone taps one.
+   (Safari only: Android doesn't zoom, and larger text boxes there just take more room.) */
+@supports (-webkit-touch-callout: none) {
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea,
+    .input, .select, .textarea, .composer-box textarea { font-size: 16px !important; }
+  }
+}
+
+/* ------------------------------------------------------------------ installed app */
+
+@media (display-mode: standalone) {
+  /* Opened from the home screen: no browser bar, so keep clear of the notch and status bar. */
+  .topbar { height: calc(var(--topbar-height) + var(--safe-top)); padding-top: var(--safe-top); }
+  .sidebar-brand { height: calc(var(--topbar-height) + var(--safe-top)); padding-top: var(--safe-top); }
+  .demo-wrap { top: calc(var(--topbar-height) + var(--safe-top)); }
+  .chat { height: calc(100dvh - var(--topbar-height) - var(--safe-top) - var(--demo-bar-height, 0px) - var(--mobile-nav-height)); }
+  .chat-history { top: calc(var(--topbar-height) + var(--safe-top)); }
+}
+
+/* ------------------------------------------------------------------ the bottom tab bar */
+
+.mobile-nav { display: none; }
+
+@media (max-width: 760px) {
+  :root { --mobile-nav-height: calc(60px + var(--safe-bottom)); }
+  html.keyboard-open { --mobile-nav-height: 0px; }
+
+  .mobile-nav {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--mobile-nav-height);
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--rule);
+    transition: transform 0.2s var(--ease-out, ease);
+  }
+  html.keyboard-open .mobile-nav { transform: translateY(110%); visibility: hidden; }
+
+  .mobile-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 6px 2px 4px;
+    border: none;
+    background: none;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.1;
+    text-decoration: none;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.15s, transform 0.1s;
+  }
+  .mobile-tab.active { color: var(--primary); }
+  .mobile-tab.active::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 28%; right: 28%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--primary);
+  }
+  .mobile-tab-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 28px;
+    border-radius: 999px;
+    transition: background 0.15s;
+  }
+  .mobile-tab.active .mobile-tab-icon { background: var(--primary-tint); }
+  .mobile-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-tab-badge {
+    position: absolute;
+    top: -3px; right: 2px;
+    min-width: 17px; height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--negative, #c2410c);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 17px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  /* ---------------------------------------------------------------- shell */
+
+  .icon-btn.menu-button { display: none; } /* "More" in the tab bar opens the drawer */
+  .topbar { padding-left: max(12px, var(--safe-left)); padding-right: max(12px, var(--safe-right)); gap: 8px; }
+  /* Only the current page in the breadcrumb: the trail doesn't fit beside the profile button. */
+  .breadcrumb > a:first-child:not(:last-child), .breadcrumb > span:not(:last-child) { display: none !important; }
+  .breadcrumb > span:last-child > span[aria-hidden="true"] { display: none; }
+  .breadcrumb > span:last-child > a, .breadcrumb .current { display: block; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .breadcrumb > a:only-child { color: var(--ink); }
+  .status-indicator { display: none; }
+
+  .sidebar { padding-bottom: var(--mobile-nav-height); width: min(300px, 84vw); }
+  .sidebar-nav { overscroll-behavior: contain; }
+  .scrim { bottom: var(--mobile-nav-height); }
+
+  .page { padding: 18px max(14px, var(--safe-left)) calc(40px + var(--mobile-nav-height)) max(14px, var(--safe-right)); }
+  .offline-bar { padding: 7px 14px; }
+
+  .page-header { gap: 12px; padding-bottom: 16px; margin-bottom: 18px; }
+  .page-header h1 { font-size: clamp(24px, 7vw, 30px); }
+  .page-header .actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+  .page-header .actions > .btn { flex: 1 1 auto; justify-content: center; }
+
+  /* ---------------------------------------------------------------- chat */
+
+  .chat { height: calc(100dvh - var(--topbar-height) - var(--demo-bar-height, 0px) - var(--mobile-nav-height)); }
+  .chat.has-offline-bar { height: calc(100dvh - var(--topbar-height) - var(--demo-bar-height, 0px) - var(--mobile-nav-height) - 34px); }
+  .chat-history { bottom: var(--mobile-nav-height); }
+  .chat-header { padding: 8px 12px; gap: 10px; }
+  .chat-header h1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-header .subject-art, .chat-header svg[width="40"] { width: 32px; height: 32px; }
+  .thread { padding: 14px 12px 10px; }
+  .chat-start { margin-top: 4px; }
+  .chat-start h2 { font-size: 22px; }
+  .composer { padding: 8px max(10px, var(--safe-left)) 8px max(10px, var(--safe-right)); }
+  /* iOS: the keyboard covers the page instead of shrinking it, so lift the composer above it. */
+  html.keyboard-open .composer { padding-bottom: calc(8px + var(--keyboard-inset)); }
+  .composer-note { display: none; }
+  .composer-tools { gap: 4px; padding: 4px 6px 6px; }
+  .composer-box textarea { padding: 10px 12px 2px; min-height: 44px; }
+  .turn { padding: 14px 0; }
+
+  /* ---------------------------------------------------------------- dialogs become bottom sheets */
+
+  dialog.dialog, dialog.dialog.wide {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+    padding-bottom: var(--safe-bottom);
+    animation: sheet-up 0.24s var(--ease-out, ease) both;
+  }
+  dialog.dialog::before {
+    content: "";
+    display: block;
+    width: 38px; height: 4px;
+    margin: 8px auto 0;
+    border-radius: 999px;
+    background: var(--rule-strong);
+  }
+  .dialog-header { padding: 10px 16px 12px; }
+  .dialog-body { padding: 16px; }
+  .dialog-footer { flex-wrap: wrap; }
+  .dialog-footer .btn { flex: 1 1 auto; justify-content: center; }
+
+  /* ---------------------------------------------------------------- floating pieces */
+
+  .toasts {
+    left: max(12px, var(--safe-left));
+    right: max(12px, var(--safe-right));
+    bottom: calc(var(--mobile-nav-height) + 12px);
+    width: auto;
+  }
+  .profile-menu {
+    position: fixed;
+    top: calc(var(--topbar-height) + 6px);
+    left: 8px; right: 8px;
+    width: auto;
+    max-height: calc(100dvh - var(--topbar-height) - var(--mobile-nav-height) - 16px);
+    overflow-y: auto;
+  }
+  .xp-pop { top: calc(var(--topbar-height) + var(--demo-bar-height, 0px) + 10px); right: 12px; padding: 5px 10px; font-size: 13px; }
+  .demo-tour { left: 8px !important; right: 8px !important; max-height: calc(100dvh - var(--topbar-height) - var(--demo-bar-height) - var(--mobile-nav-height) - 24px); }
+
+  /* ---------------------------------------------------------------- overview */
+
+  /* "1fr" alone lets a column grow to fit its widest content (a text box, a row of buttons)
+     instead of the screen; minmax(0, 1fr) keeps every one-column layout inside it. */
+  .hero, .overview-intro, .score-summary, .reader-layout, .editor-layout, .translator, .builder,
+  .atlas-hero, .todo-editor, .review-hero, .todo-list, .plan-grid, .chapter-body, .notes, .phone-dialog
+  { grid-template-columns: minmax(0, 1fr); }
+  .subject-breakdown .sb-row { grid-template-columns: minmax(0, 96px) minmax(0, 1fr) 44px; gap: 8px; }
+
+  /* To-do rows: the row's buttons go on a short line under the title instead of off the edge. */
+  .todo-row { flex-wrap: wrap; row-gap: 0; padding: 8px 8px 6px 10px; gap: 8px; }
+  .todo-title { flex: 1 1 0; }
+  .todo-title .tt { font-size: 14px; }
+  .todo-actions { order: 9; flex: 1 1 100%; justify-content: flex-end; gap: 0; }
+  .todo-actions .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+
+  .hero { padding: 16px 14px; gap: 14px; margin-bottom: 16px; border-radius: 14px; }
+  .hero h1 { font-size: clamp(24px, 7.2vw, 30px); margin: 6px 0 8px; }
+  .hero .lede { font-size: 14px; margin-bottom: 14px; }
+  .command-bar { padding: 4px 4px 4px 10px; gap: 8px; }
+  .command-bar input { width: 100%; height: 36px; font-size: 14.5px; }
+  .command-bar > svg { display: none; }
+  .command-bar .btn { flex: none; padding: 0 12px; }
+  .language-ribbon { font-size: 12.5px; gap: 4px 10px; }
+  .quick-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .quick-card { padding: 12px; }
+  .quick-card .qc-icon { width: 28px; height: 28px; border-radius: 8px; }
+  .quick-card .qc-icon svg { width: 15px; height: 15px; }
+  .quick-card .qc-value { font-size: 20px; }
+  .quick-card .qc-label { font-size: 11.5px; }
+
+  /* ---------------------------------------------------------------- a little smaller everywhere */
+
+  body { font-size: 14px; }
+  .page-header h1 { font-size: clamp(21px, 6.4vw, 26px); }
+  .page-header .lede { font-size: 13.5px; }
+  .panel-header { min-height: 42px; padding: 8px 14px; }
+  .panel-body { padding: 14px; }
+  .grid { gap: 12px; }
+  .btn { height: 34px; padding: 0 12px; font-size: 13.5px; }
+  .btn-lg { height: 38px; font-size: 14px; }
+  .subject-tiles { gap: 10px; }
+  .subject-tile { min-height: 0; padding: 14px; gap: 8px; }
+  .subject-tile .st-code { width: 38px; height: 38px; border-radius: 10px; }
+  .subject-tile h3 { font-size: 15.5px; }
+  .subject-tile p { font-size: 12.5px; }
+  .plan-card { padding: 14px; }
+  .section { margin-top: 20px; }
+  .section-head h2 { font-size: 18px; }
+  .prose { font-size: 14.5px; }
+  .chat-start h2 { font-size: 20px; }
+  .prompt-list button { padding: 10px 12px; font-size: 13.5px; }
+  .turn-user .turn-body { padding: 8px 12px; }
+  .dialog-header h2 { font-size: 18px; }
+
+  /* Study notes: the chapter's buttons go under its title instead of off the edge. */
+  .chapter-head { flex-wrap: wrap; gap: 10px; padding: 14px; }
+  .chapter-head > div:first-of-type { flex: 1 1 0; min-width: 0; }
+  .chapter-num { width: 40px; height: 40px; border-radius: 11px; font-size: 20px; }
+  .chapter-head h2 { font-size: 19px; }
+  .chapter-head .ch-actions { flex: 1 1 100%; margin-left: 0; flex-wrap: wrap; }
+  .chapter-body { padding: 14px; gap: 10px; }
+  .topic-card { padding: 12px 12px 12px 14px; }
+
+  /* ---------------------------------------------------------------- achievements and level-ups */
+
+  .celebrate { padding: 16px; grid-template-columns: minmax(0, 1fr); }
+  .celebrate-card { width: min(340px, 100%); justify-self: center; padding: 24px 18px 18px; border-radius: 18px; }
+  .celebrate-rays { top: 70px; width: 260px; height: 260px; margin: -130px 0 0 -130px; }
+  .medal { width: 84px; height: 84px; margin-bottom: 12px; }
+  .medal::after { inset: 9px; }
+  .medal svg { width: 30px; height: 30px; }
+  .medal .level-number { font-size: 34px; }
+  .celebrate-eyebrow { font-size: 10px; letter-spacing: 0.1em; padding: 3px 8px; }
+  .celebrate-card h2 { font-size: 23px; margin: 10px 0 4px; }
+  .celebrate-card p { font-size: 13.5px; }
+  .celebrate-xp { font-size: 26px; margin: 10px 0 14px; }
+  .celebrate-actions { flex-wrap: wrap; }
+  .celebrate-actions .btn { flex: 1 1 120px; }
+
+  /* ---------------------------------------------------------------- assessments */
+
+  .runner-top { gap: 10px; }
+  .answer { padding: 12px 14px; }
+  .qnav { gap: 6px; }
+
+}
+
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (max-width: 380px) {
+  .mobile-tab { font-size: 10px; }
+  .mobile-tab-icon { width: 40px; }
+}
+
+/* ------------------------------------------------------------------ "TatvaX on your phone" */
+
+.phone-dialog { display: grid; gap: 18px; }
+.phone-section h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.phone-section + .phone-section { padding-top: 18px; border-top: 1px solid var(--rule); }
+.phone-qr { display: flex; gap: 16px; align-items: flex-start; margin-top: 10px; }
+.phone-qr img {
+  flex: none;
+  width: 196px; height: 196px;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  image-rendering: pixelated;
+}
+.phone-url { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.phone-url code { font-size: 14px; word-break: break-all; padding: 8px 10px; border-radius: var(--radius); background: var(--surface-sunken); border: 1px solid var(--rule); }
+.phone-url-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-url .tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+.phone-command { margin: 8px 0; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-sunken); border: 1px solid var(--rule); font-family: var(--font-mono); font-size: 13.5px; overflow-x: auto; }
+.phone-help { margin-top: 12px; }
+.phone-help summary { cursor: pointer; font-size: 13.5px; color: var(--primary); }
+.phone-help ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+
+@media (max-width: 760px) {
+  .phone-qr { flex-direction: column; align-items: center; }
+  .phone-url { align-items: center; width: 100%; }
+  .phone-url code { align-self: stretch; text-align: center; }
+  .phone-url .tag { align-self: center; }
+  .phone-url-actions { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.dialog { animation: none !important; }
+  .mobile-nav, .mobile-tab { transition: none; }
+}
+
+@media print {
+  .mobile-nav { display: none !important; }
+}

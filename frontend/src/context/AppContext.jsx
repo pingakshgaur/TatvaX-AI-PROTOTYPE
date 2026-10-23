@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from "../lib/api.js";
 import { setSchoolClock } from "../lib/format.js";
 import { translate } from "../lib/i18n.js";
+import { prefersReducedMotion } from "../lib/prefs.js";
+import { CAN_TRANSLITERATE } from "../lib/transliterate.js";
 import { forgetUserData, noteUser } from "../lib/session.js";
 
 const AppContext = createContext(null);
@@ -29,7 +31,7 @@ export function applyTheme(theme, { animate = false } = {}) {
     else root.setAttribute("data-theme", name);
   };
   const changed = (root.getAttribute("data-theme") || "system") !== name;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reduced = prefersReducedMotion();
   if (animate && changed && !reduced) {
     if (document.startViewTransition) {
       document.startViewTransition(set);
@@ -55,6 +57,8 @@ export function AppProvider({ children }) {
   const [celebrations, setCelebrations] = useState([]);
   const [xpPop, setXpPop] = useState(null);
   const [sound, setSoundState] = useState(() => readStorage("tatvax.sound") !== "off");
+  // "latin": the interface language written in English letters (a device preference).
+  const [script, setScriptState] = useState(() => (readStorage("tatvax.script") === "latin" ? "latin" : "native"));
   const [progressVersion, setProgressVersion] = useState(0);
   const toastId = useRef(0);
 
@@ -94,7 +98,13 @@ export function AppProvider({ children }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const t = useCallback((key, vars) => translate(lang, key, vars), [lang]);
+  const latin = script === "latin" && CAN_TRANSLITERATE.has(lang);
+  const t = useCallback((key, vars) => translate(lang, key, vars, latin), [lang, latin]);
+
+  const setScript = useCallback((next) => {
+    setScriptState(next);
+    writeStorage("tatvax.script", next);
+  }, []);
 
   // A toast can carry one action, such as "Undo": { label, onClick }.
   const dismissToast = useCallback((id) => setToasts((list) => list.filter((toast) => toast.id !== id)), []);
@@ -174,9 +184,9 @@ export function AppProvider({ children }) {
   );
 
   const value = useMemo(() => ({
-    app, user, lang, t, online, toasts, bootError, celebrations, xpPop, sound, progressVersion,
+    app, user, lang, t, online, toasts, bootError, celebrations, xpPop, sound, progressVersion, script, setScript,
     setUser, signOut, setLang, notify, dismissToast, celebrate, dismissCelebration, setSound, refreshUser, reloadApp, languageInfo, retryBoot: boot,
-  }), [app, user, lang, t, online, toasts, bootError, celebrations, xpPop, sound, progressVersion, setUser, signOut, setLang, notify, dismissToast,
+  }), [app, user, lang, t, online, toasts, bootError, celebrations, xpPop, sound, progressVersion, script, setScript, setUser, signOut, setLang, notify, dismissToast,
     celebrate, dismissCelebration, setSound, refreshUser, reloadApp, languageInfo, boot]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

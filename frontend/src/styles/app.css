@@ -1087,7 +1087,7 @@ a.list-row:hover, button.list-row:hover { background: var(--surface-hover); }
 .prose pre code { background: none; border: none; padding: 0; }
 .prose blockquote { margin: 0.9em 0; padding: 2px 14px; border-left: 2px solid var(--accent); color: var(--ink-2); }
 .prose table { border-collapse: collapse; margin: 0.9em 0; font-size: 14px; display: block; overflow-x: auto; }
-.prose th, .prose td { border: 1px solid var(--rule); padding: 6px 10px; text-align: left; }
+.prose th, .prose td { border: 1px solid var(--rule); padding: 6px 10px; text-align: left; overflow-wrap: break-word; min-width: 7ch; }
 .prose th { background: var(--surface-sunken); font-weight: 600; }
 .prose hr { border: none; border-top: 1px solid var(--rule); margin: 1.4em 0; }
 .prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
@@ -1472,3 +1472,19 @@ kbd {
   .composer-tools .hint { display: none; }
   .chat-header .btn span:not(.sr-only) { display: none; }
 }
+
+/* Settings: the interface language in its own script or in English letters, like the theme picker. */
+.script-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.script-option {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+.script-option[aria-checked="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.script-option .script-sample { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.script-option .script-name { font-size: 12.5px; color: var(--ink-3); }

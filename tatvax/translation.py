@@ -40,7 +40,7 @@ class Translator:
                 log.info("AI translation unavailable (%s); trying web endpoints", exc)
 
         if not self.web:
-            raise TranslationError("Translation needs the AI tutor (web translation is turned off)")
+            raise TranslationError("Translation needs an AI provider (web translation is turned off)")
         for engine, func in (("google", _google), ("mymemory", _mymemory)):
             try:
                 result = func(text, source, target)

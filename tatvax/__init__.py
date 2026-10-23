@@ -1,4 +1,4 @@
-"""TatvaX v2.7: a multilingual AI tutor, assessment platform and AI school companion (TatvAI)."""
+"""TatvaX v2.8: a multilingual learning platform with TatvAI, an AI Companion for students, teachers and principals."""
 
 import logging
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 
-from . import admin, api, assignments, db, demo, knowledge, reports, review, roles, todos, users
+from . import admin, api, assignments, db, demo, knowledge, network, reports, review, roles, todos, users
 from .ai import AIService
 from .config import build_config
 from .quiz import QuizMaster
@@ -16,7 +16,7 @@ from .security import limiter, require_json_for_writes
 from .translation import Translator
 from .tutor import Tutor
 
-__version__ = "2.7.0"
+__version__ = "2.8.0"
 
 
 @dataclass
@@ -95,11 +95,11 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.extensions["tatvax"] = Services(
         ai=ai,
         translator=translator,
-        tutor=Tutor(ai, translator),
+        tutor=Tutor(ai, translator, app.config["CONTENT_DIR"]),
         quizmaster=QuizMaster(ai, translator, app.config["CONTENT_DIR"]),
     )
     app.logger.info(
-        "AI tutor: %s", f"{ai.state.provider.name} ({ai.model})" if ai.available else "off - add a free NVIDIA API key in the teacher console"
+        "AI Companion: %s", f"{ai.state.provider.name} ({ai.model})" if ai.available else "off - add a free NVIDIA API key in the teacher console"
     )
 
     app.register_blueprint(users.bp)
@@ -112,6 +112,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(reports.bp)
     app.register_blueprint(roles.bp)
     app.register_blueprint(demo.bp)
+    app.register_blueprint(network.bp)
     app.before_request(require_json_for_writes)
     app.before_request(sync_ai_settings)
     app.teardown_appcontext(db.close_db)

@@ -1,4 +1,4 @@
-// Prepare a photo for the tutor: downscale and re-encode as JPEG so it uploads quickly on
+// Prepare a photo for the AI Companion: downscale and re-encode as JPEG so it uploads quickly on
 // slow connections and stays under the server's size limit (about 1.1 MB once encoded).
 const LIMIT = 1_450_000; // characters of the data URL
 

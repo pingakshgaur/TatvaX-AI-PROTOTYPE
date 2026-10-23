@@ -32,7 +32,7 @@ PERMISSIONS = {
     "view_students": ("View students", "See the students table and download any student's progress report.", "Teaching"),
     "view_analytics": ("View class analytics", "See the overview of questions, languages and assessment scores.", "Teaching"),
     "view_feedback": ("Read feedback", "Read the feedback people send from the app.", "Teaching"),
-    "ask_tutor": ("Ask the tutor", "Ask questions in the subject tutor and TatvAI.", "Learning"),
+    "ask_tutor": ("Ask the AI Companion", "Ask TatvAI, the AI Companion, about subjects, studies and the school.", "Learning"),
     "photo_questions": ("Ask with a photo", "Attach a photo to a question (needs an AI provider that reads pictures).", "Learning"),
     "take_assessments": ("Take assessments", "Start assessments, retakes and assignment assessments.", "Learning"),
     "use_translator": ("Use the translator", "Translate text and answers between languages.", "Learning"),

@@ -108,7 +108,7 @@ function Progress({ id, onClose }) {
         {a.subjects.map((s) => s.title).join(", ")} · {a.grade ? `Class ${a.grade}` : "Every class"}
         {a.due_date ? ` · due ${new Date(`${a.due_date}T00:00`).toLocaleDateString()}` : ""} · {done} of {students.length} finished
       </p>
-      <table className="table">
+      <div className="table-wrap"><table className="table">
         <thead><tr><th>Student</th><th>Class</th><th>Status</th>{a.kind === "quiz" && <th>Score (first try)</th>}<th>Finished</th><th /></tr></thead>
         <tbody>
           {students.map((s) => (
@@ -128,7 +128,7 @@ function Progress({ id, onClose }) {
           ))}
           {students.length === 0 && <tr><td colSpan={6} className="muted">No registered students in this class yet.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       {a.preview?.length > 0 && (
         <details className="assign-preview">
           <summary>Questions ({a.preview.length})</summary>

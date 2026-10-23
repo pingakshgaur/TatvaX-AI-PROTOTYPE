@@ -1,16 +1,20 @@
 import {
-  BookOpen, Brain, ClipboardCheck, ClipboardList, Languages, LayoutGrid, Library, ListChecks, Menu, ShieldCheck, Sparkles,
+  BookOpen, Brain, ClipboardCheck, ClipboardList, Languages, LayoutGrid, Library, ListChecks, Menu, ShieldCheck, Smartphone, Sparkles,
 } from "lucide-react";
-import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
 import { schoolToday } from "../lib/format.js";
+import { useIsPhone, useSwipe, vibrate, watchKeyboard } from "../lib/mobile.js";
+import { getPrefs } from "../lib/prefs.js";
 import { stopSpeaking } from "../lib/voice.js";
 import Celebration from "./Celebration.jsx";
 import DemoBar from "./DemoBar.jsx";
 import { AccountDialog, FeedbackDialog } from "./Dialogs.jsx";
+import MobileNav from "./MobileNav.jsx";
+import PhoneDialog from "./PhoneDialog.jsx";
 import ProfileMenu from "./ProfileMenu.jsx";
 import ThemeSwitch from "./ThemeSwitch.jsx";
 import { Loading, Toasts } from "./ui.jsx";
@@ -44,11 +48,10 @@ function useCounts(user, version, path) {
   return counts;
 }
 
-function Sidebar({ open, onNavigate }) {
-  const { t, user, app, progressVersion } = useApp();
+function Sidebar({ open, counts, onNavigate, onPhone }) {
+  const { t, user, app } = useApp();
   const location = useLocation();
   const learnActive = location.pathname.startsWith("/learn") || location.pathname === "/subjects";
-  const counts = useCounts(user, progressVersion, location.pathname);
   const link = (to, Icon, label, color, { end = false, active, badge } = {}) => (
     <NavLink to={to} end={end} onClick={onNavigate} style={{ "--nav-color": color }}
       className={({ isActive }) => `nav-link${(active ?? isActive) ? " active" : ""}`}>
@@ -59,7 +62,7 @@ function Sidebar({ open, onNavigate }) {
   );
 
   return (
-    <aside className={`sidebar${open ? " open" : ""}`} aria-label="Primary">
+    <aside id="primary-nav" className={`sidebar${open ? " open" : ""}`} aria-label="Primary">
       <Link to="/" className="sidebar-brand" onClick={onNavigate}>
         <span className="brand-mark" aria-hidden="true">त</span>
         <span className="brand-name">TatvaX</span>
@@ -89,23 +92,50 @@ function Sidebar({ open, onNavigate }) {
           </div>
         )}
       </nav>
+      <button type="button" className="nav-link sidebar-phone" style={{ "--nav-color": "var(--c-leaf)" }} onClick={() => { onNavigate(); onPhone(); }}>
+        <Smartphone size={17} strokeWidth={1.75} aria-hidden="true" />
+        <span>{t("on_your_phone")}</span>
+      </button>
       <ThemeSwitch />
     </aside>
   );
 }
 
 export default function Shell() {
-  const { t, app, online } = useApp();
+  const { t, app, online, progressVersion } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [crumbs, setCrumbsState] = useState([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState(null); // { name, tab }
+  const isPhone = useIsPhone();
+  const shellRef = useRef(null);
 
   const setCrumbs = useCallback((next) => setCrumbsState(next), []);
   const openAccount = useCallback((tab) => setDialog({ name: "account", tab }), []);
   const openFeedback = useCallback(() => setDialog({ name: "feedback" }), []);
+  const openPhone = useCallback(() => setDialog({ name: "phone" }), []);
   const closeDialog = useCallback(() => setDialog(null), []);
+
+  useEffect(() => watchKeyboard(), []);
+
+  // Touch screens: swipe in from the left edge to open the navigation drawer, swipe left to close it.
+  useSwipe(shellRef, (direction, startX) => {
+    if (direction === "right" && !menuOpen && startX < 28) { vibrate("tap"); setMenuOpen(true); }
+    else if (direction === "left" && menuOpen) setMenuOpen(false);
+  });
+
+  // The drawer is a modal on small screens: Escape closes it and the page behind can't scroll.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("drawer-open");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("drawer-open");
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     stopSpeaking();
@@ -114,8 +144,9 @@ export default function Shell() {
 
   // Once a day, remind the learner about to-dos that are due today or overdue.
   const { notify, user } = useApp();
+  const counts = useCounts(user, progressVersion, location.pathname);
   useEffect(() => {
-    if (!user) return;
+    if (!user || !getPrefs().reminders) return; // Settings > Display & sound > Reminders
     const day = schoolToday();
     try { if (localStorage.getItem("tatvax.reminded") === day) return; } catch { return; }
     api("/api/todos/summary").then((s) => {
@@ -142,15 +173,15 @@ export default function Shell() {
   const fullBleed = location.pathname.startsWith("/learn") || location.pathname.startsWith("/tatvai");
 
   return (
-    <ShellContext.Provider value={{ setCrumbs, openAccount, openFeedback }}>
+    <ShellContext.Provider value={{ setCrumbs, openAccount, openFeedback, openPhone }}>
       <a className="skip-link" href="#main">Skip to content</a>
-      <div className="shell">
-        <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
+      <div className={`shell${fullBleed ? " full-bleed" : ""}`} ref={shellRef}>
+        <Sidebar open={menuOpen} counts={counts} onNavigate={() => setMenuOpen(false)} onPhone={openPhone} />
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <div className={`main-column${app.demo ? " has-demo" : ""}`}>
           <header className="topbar">
             <button className="icon-btn menu-button" type="button" aria-label="Open navigation" aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}><Menu size={18} /></button>
+              aria-controls="primary-nav" onClick={() => setMenuOpen(true)}><Menu size={18} /></button>
             <nav className="breadcrumb" aria-label="Breadcrumb">
               <Link to="/">TatvaX</Link>
               {crumbs.map((crumb, i) => (
@@ -168,7 +199,7 @@ export default function Shell() {
                 <span className="dot" aria-hidden="true" />
                 <span className="label">{app.ai_enabled ? t("ai_online") : t("ai_offline")}</span>
               </span>
-              <ProfileMenu onAccount={openAccount} />
+              <ProfileMenu onAccount={openAccount} onPhone={openPhone} />
             </div>
           </header>
           {app.demo && <DemoBar />}
@@ -180,8 +211,10 @@ export default function Shell() {
           </main>
         </div>
       </div>
+      {isPhone && <MobileNav counts={counts} menuOpen={menuOpen} onMore={() => setMenuOpen((open) => !open)} />}
       <AccountDialog open={dialog?.name === "account"} initialTab={dialog?.tab} onClose={closeDialog} onFeedback={openFeedback} />
       <FeedbackDialog open={dialog?.name === "feedback"} onClose={closeDialog} />
+      <PhoneDialog open={dialog?.name === "phone"} onClose={closeDialog} />
       <Toasts />
       <Celebration />
     </ShellContext.Provider>

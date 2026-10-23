@@ -1,6 +1,6 @@
 """Follow-up question suggestions shown after every answer.
 
-With the AI tutor, the model writes them after a marker at the end of its answer, so no extra
+With an AI provider, the model writes them after a marker at the end of its answer, so no extra
 request is needed; FollowupSplitter keeps them out of the streamed answer. Without the AI (or if
 the model leaves them out), suggestions come from neighbouring topics in the study notes."""
 

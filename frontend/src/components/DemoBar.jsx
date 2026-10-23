@@ -6,11 +6,17 @@ import { Link } from "react-router-dom";
 
 import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
+import { PHONE_QUERY } from "../lib/mobile.js";
 
 const TOUR_KEY = "tatvax-demo-tour"; // session storage: whether the tour list is open
 
+// Open at first on a computer; on a phone the list would cover the page, so it starts closed.
 function readTourOpen() {
-  try { return sessionStorage.getItem(TOUR_KEY) !== "closed"; } catch { return true; }
+  const phone = window.matchMedia?.(PHONE_QUERY).matches;
+  try {
+    const saved = sessionStorage.getItem(TOUR_KEY);
+    return saved ? saved !== "closed" : !phone;
+  } catch { return !phone; }
 }
 
 export default function DemoBar() {

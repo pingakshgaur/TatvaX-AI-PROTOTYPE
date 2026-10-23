@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronRight, ClipboardCheck, FileDown, Lightbulb, ListPlus, MessageSquareText, Search, Sigma, Star } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardCheck, FileDown, Lightbulb, ListPlus, MessageSquareText, Search, Share2, Sigma, Star } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -8,6 +8,7 @@ import { EmptyState, Loading, Markdown, Meter, PageHeader, Panel } from "../comp
 import { useApp } from "../context/AppContext.jsx";
 import addTodo, { tomorrow } from "../lib/addTodo.js";
 import { api } from "../lib/api.js";
+import { canShare, share } from "../lib/mobile.js";
 
 function NotesSearch({ subject }) {
   const { t } = useApp();
@@ -260,7 +261,7 @@ export function LibraryDocument() {
   if (error) return <EmptyState title="Notes not found" action={<Link className="btn" to="/notes">{t("library_title")}</Link>}>{error}</EmptyState>;
   if (!doc) return <Loading />;
 
-  const tutorLink = doc.kind === "helpdesk" ? "/tatvai" : `/learn/${doc.slug}`;
+  const companionLink = doc.kind === "helpdesk" ? "/tatvai" : `/learn/${doc.slug}`;
   const readCount = chapters.filter((c, i) => read.has(`ch-${i}`)).length;
 
   return (
@@ -268,9 +269,14 @@ export function LibraryDocument() {
       <div className="reading-progress" aria-hidden="true"><span style={{ width: `${scrolled * 100}%` }} /></div>
       <PageHeader eyebrow={doc.kind === "helpdesk" ? "School information" : "Subject notes"} title={doc.title} lede={doc.description}
         actions={<>
-          <Link className="btn" to={tutorLink}><MessageSquareText size={15} /> {t("ask_about")}</Link>
+          <Link className="btn" to={companionLink}><MessageSquareText size={15} /> {t("ask_about")}</Link>
           {doc.kind === "subject" && <Link className="btn btn-secondary" to={`/assessments/${doc.slug}`}><ClipboardCheck size={15} /> {t("nav_quiz")}</Link>}
           <a className="btn btn-ghost" href={`/print/notes/${doc.slug}`} target="_blank" rel="noopener"><FileDown size={15} /> {t("export_pdf")}</a>
+          {canShare && (
+            <button className="btn btn-ghost" type="button" onClick={() => share({ title: doc.title, text: `${doc.title} — study notes on TatvaX`, url: `/notes/${doc.slug}` })}>
+              <Share2 size={15} /> Share
+            </button>
+          )}
         </>} />
       <div className="reader-layout">
         <nav className="toc" aria-label={t("contents")}>

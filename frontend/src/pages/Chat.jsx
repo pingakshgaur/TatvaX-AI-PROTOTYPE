@@ -14,10 +14,11 @@ import { api, ApiError, streamChat } from "../lib/api.js";
 import { copyText } from "../lib/clipboard.js";
 import { can } from "../lib/permissions.js";
 import { timeAgo } from "../lib/format.js";
-import { SUGGESTIONS } from "../lib/i18n.js";
+import { SUGGESTIONS, starterPrompts } from "../lib/i18n.js";
 import { plainText } from "../lib/markdown.js";
+import { getPrefs } from "../lib/prefs.js";
 import { PHOTO_MARK, preparePhoto } from "../lib/photo.js";
-import { canListen, listen, speak, stopSpeaking } from "../lib/voice.js";
+import { explainVoiceProblem, listen, speak, stopSpeaking, voiceProblem } from "../lib/voice.js";
 
 const CHIP_COLORS = ["var(--c-teal)", "var(--c-indigo)", "var(--c-coral)"];
 
@@ -27,6 +28,9 @@ const MIC_ERRORS = {
   "audio-capture": "No microphone was found. Check that one is connected.",
   network: "Voice recognition needs an internet connection: Chrome and Edge send speech to their speech service.",
   "language-not-supported": "Voice input isn't available for this language in this browser yet.",
+  switched: "This browser's speech service didn't answer, so TatvaX will listen for you instead. Tap the microphone again.",
+  server: "TatvaX couldn't understand the recording right now. Try again, or type your question.",
+  busy: "Too many voice questions in a minute. Please wait a moment.",
 };
 
 function TranslateAnswer({ text, onClose }) {
@@ -268,6 +272,11 @@ export default function Chat({ mode }) {
   const base = mode === "helpdesk" ? "/tatvai" : `/learn/${slug}`;
   const title = mode === "helpdesk" ? t("card_helpdesk") : subject ? subject.title : t("all_subjects");
   const suggestionKey = mode === "helpdesk" ? "helpdesk" : SUGGESTIONS[slug] ? slug : "all";
+  // Teachers and leaders get TatvAI as a staff assistant: their own welcome, prompts and wording.
+  const persona = user?.persona === "teacher" || user?.persona === "leader" ? user.persona : null;
+  const welcome = persona
+    ? (mode === "subject" && subject ? t("welcome_staff_subject", { subject: title }) : t(persona === "leader" ? "welcome_leader" : "welcome_staff"))
+    : (mode === "helpdesk" ? t("welcome_helpdesk") : t("welcome_subject", { subject: title }));
   // A saved chat stays open even if its subject's notes were deleted since (it carries on with all the notes).
   const invalidSubject = mode === "subject" && slug !== "all" && !subject && !conversationId;
 
@@ -422,6 +431,10 @@ export default function Chat({ mode }) {
           celebrate(event);
           loadHistory();
           setAnnouncement(t("answer_ready"));
+          // Settings > Learning > Read answers aloud.
+          if (getPrefs().autoRead && bufferRef.current.text.trim()) {
+            speak(plainText(bufferRef.current.text), { langCode: lang, serverLanguages: app.tts_languages }).catch(() => {});
+          }
         } else if (event.type === "error") {
           updateLast({ pending: false, error: event.message });
         }
@@ -445,7 +458,7 @@ export default function Chat({ mode }) {
         textareaRef.current?.focus();
       }
     }
-  }, [base, celebrate, conversationId, lang, loadHistory, mode, navigate, notify, slug, t]);
+  }, [app, base, celebrate, conversationId, lang, loadHistory, mode, navigate, notify, slug, t]);
 
   // A question passed from the overview page (?q=) is sent once.
   useEffect(() => {
@@ -468,11 +481,8 @@ export default function Chat({ mode }) {
 
   const toggleMic = async () => {
     if (stopListeningRef.current) { stopListeningRef.current(); return; }
-    if (!canListen) { notify(t("voice_unsupported"), { kind: "error", duration: 6000 }); return; }
-    if (!window.isSecureContext) {
-      notify("Voice input needs a secure (https) connection.", { kind: "error", duration: 6000 });
-      return;
-    }
+    const problem = voiceProblem(app);
+    if (problem) { explainVoiceProblem(problem, { app, notify, unsupported: t("voice_unsupported") }); return; }
     stopSpeaking();
     // Ask for the microphone first, so the browser shows its permission prompt and we can
     // explain a refusal clearly instead of failing silently.
@@ -490,10 +500,13 @@ export default function Chat({ mode }) {
       setListening(true);
       let heard = false;
       stopListeningRef.current = listen(languageInfo().speech, {
+        app,
+        language: lang,
         onInterim: (text) => { heard = true; setInput(text); },
         onFinal: (text) => send(text),
         onError: (code) => {
           if (code === "no-speech") notify("I didn't hear anything. Tap the microphone and speak clearly.", { duration: 5000 });
+          else if (code === "switched") notify(MIC_ERRORS.switched, { duration: 6000 });
           else if (code !== "aborted") notify(MIC_ERRORS[code] || `Voice input stopped (${code}).`, { kind: "error", duration: 7000 });
         },
         onEnd: () => {
@@ -603,10 +616,10 @@ export default function Chat({ mode }) {
               <div className="chat-start">
                 <span className="eyebrow">{mode === "helpdesk" ? t("nav_helpdesk") : t("card_learn")}</span>
                 <h2>{title}</h2>
-                <p>{mode === "helpdesk" ? t("welcome_helpdesk") : t("welcome_subject", { subject: title })}</p>
+                <p>{welcome}</p>
                 <div className="eyebrow" style={{ marginTop: 22 }}>{t("try_asking")}</div>
                 <div className="prompt-list">
-                  {SUGGESTIONS[suggestionKey].map((s) => (
+                  {starterPrompts(persona, suggestionKey, title).map((s) => (
                     <button key={s} type="button" onClick={() => send(s)}><CornerDownRight size={15} aria-hidden="true" /> {s}</button>
                   ))}
                 </div>
@@ -615,7 +628,7 @@ export default function Chat({ mode }) {
               <UserTurn key={m.id ?? `u${i}`} message={m} busy={busy}
                 onEdit={(text) => editQuestion(i, text)} onResend={send} />
             ) : (
-              <AssistantTurn key={m.id ?? `a${i}`} message={m} label={mode === "helpdesk" ? "TatvAI" : "TatvaX"} canAssess={mode === "subject" && Boolean(subject)}
+              <AssistantTurn key={m.id ?? `a${i}`} message={m} label="TatvAI" canAssess={!persona && mode === "subject" && Boolean(subject)}
                 showSuggestions={i === messages.length - 1 && !busy} onAsk={send}
                 onAssess={(q) => navigate(`/assessments/${slug}?topic=${encodeURIComponent(q.slice(0, 80))}`)} />
             )))}
@@ -633,19 +646,19 @@ export default function Chat({ mode }) {
             </div>
           )}
           {!can(app, user, "ask_tutor") ? (
-            <p className="notice-line" role="status">Your role doesn't include asking the tutor. Ask your teacher if you need it.</p>
+            <p className="notice-line" role="status">Your role doesn't include asking the AI Companion. Ask your teacher if you need it.</p>
           ) : (
           <form className="composer-box" onSubmit={(e) => { e.preventDefault(); if (busy) controllerRef.current?.abort(); else send(input, photo?.dataUrl); }}>
             {photo && (
               <div className="photo-preview">
                 <img src={photo.dataUrl} alt="Photo to send" />
-                <span className="small">{app.ai_enabled ? "The tutor will look at this photo." : "Photos need the AI tutor, which is off right now."}</span>
+                <span className="small">{app.ai_enabled ? "Your AI Companion will look at this photo." : "Photos need the AI Companion's AI provider, which is off right now."}</span>
                 <button className="icon-btn" type="button" aria-label="Remove photo" onClick={() => setPhoto(null)}><X size={14} /></button>
               </div>
             )}
-            <label className="sr-only" htmlFor="composer-input">{t("ask_placeholder")}</label>
+            <label className="sr-only" htmlFor="composer-input">{persona ? t("staff_placeholder") : t("ask_placeholder")}</label>
             <textarea id="composer-input" ref={textareaRef} rows={1} dir="auto" maxLength={2000}
-              placeholder={listening ? t("listening") : t("ask_placeholder")} value={input}
+              placeholder={listening ? t("listening") : persona ? t("staff_placeholder") : t("ask_placeholder")} value={input}
               onChange={(e) => setInput(e.target.value)}
               onPaste={(e) => {
                 const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith("image/"));
@@ -681,7 +694,7 @@ export default function Chat({ mode }) {
             </div>
           </form>
           )}
-          <p className="composer-note">{t("composer_note")}</p>
+          <p className="composer-note">{persona ? t("staff_composer_note") : t("composer_note")}</p>
         </div>
       </section>
 

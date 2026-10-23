@@ -1,12 +1,16 @@
-"""Server-side text-to-speech with gTTS, used when the browser has no voice for a language.
+"""Server-side speech: text-to-speech with gTTS, used when the browser has no voice for a language,
+and speech-to-text for browsers without their own (Brave, Firefox, or a failed browser service).
 
-Audio is generated in memory and streamed back, so nothing is written to disk."""
+Audio is handled in memory, so nothing is written to disk."""
 
 import io
+import json
 import logging
 import re
 import unicodedata
 from functools import lru_cache
+
+import requests
 
 log = logging.getLogger(__name__)
 
@@ -61,3 +65,47 @@ def synthesize(text: str, language: str) -> bytes:
     buffer = io.BytesIO()
     gTTS(text=text, lang=language, slow=False).write_to_fp(buffer)
     return buffer.getvalue()
+
+
+# --------------------------------------------------------------------------- speech-to-text
+
+SAMPLE_RATE = 16000                         # the browser sends 16 kHz, 16-bit, mono PCM
+MAX_SPEECH_SECONDS = 20
+MAX_SPEECH_BYTES = SAMPLE_RATE * 2 * MAX_SPEECH_SECONDS
+
+# Google's speech service for Chromium, with the key Chromium builds ship with; the same free
+# endpoint the browser itself uses for voice typing. TATVAX_WEB_SPEECH=off stops sending audio.
+_GOOGLE_SPEECH = "https://www.google.com/speech-api/v2/recognize"
+_GOOGLE_SPEECH_KEY = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw"
+
+
+class SpeechError(Exception):
+    pass
+
+
+def transcribe(pcm: bytes, locale: str) -> str:
+    """Words spoken in 16 kHz 16-bit mono PCM, as text ("" when nothing was understood)."""
+    try:
+        response = requests.post(
+            _GOOGLE_SPEECH,
+            params={"client": "chromium", "lang": locale, "key": _GOOGLE_SPEECH_KEY, "output": "json"},
+            data=pcm,
+            headers={"Content-Type": f"audio/l16; rate={SAMPLE_RATE}"},
+            timeout=20,
+        )
+    except requests.RequestException as exc:
+        raise SpeechError("The speech service couldn't be reached") from exc
+    if response.status_code != 200:
+        raise SpeechError(f"The speech service answered {response.status_code}")
+    # One JSON object per line; the first lines are often empty results.
+    for line in response.text.splitlines():
+        try:
+            results = json.loads(line).get("result") or []
+        except ValueError:
+            continue
+        for result in results:
+            for alternative in result.get("alternative") or []:
+                text = str(alternative.get("transcript", "")).strip()
+                if text:
+                    return text
+    return ""

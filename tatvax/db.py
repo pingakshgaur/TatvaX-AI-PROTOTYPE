@@ -269,6 +269,8 @@ MIGRATIONS = [
     ("quizzes", "duration_s", "INTEGER"),                        # seconds taken
     ("quizzes", "assignment_id", "INTEGER"),                     # set when taken for a teacher's assignment
     ("todos", "link", "TEXT"),                                   # an in-app page the task points to
+    ("users", "avatar_color", "TEXT"),                           # profile colour, a key of users.AVATAR_COLORS
+    ("users", "answer_style", "TEXT NOT NULL DEFAULT 'balanced'"),  # how long TatvAI's answers are
 ]
 
 

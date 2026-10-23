@@ -64,6 +64,8 @@ def test_timed_mode_has_a_time_limit(client):
 
 def test_daily_goal_bonus_fires_once(client):
     register(client)
+    # The first account is the school's Owner; with a class it learns like any student.
+    assert client.patch("/api/me", json={"grade": 7}).status_code == 200
     assert client.patch("/api/me", json={"daily_goal": 0}).status_code == 400
     assert client.patch("/api/me", json={"daily_goal": 2}).get_json()["user"]["daily_goal"] == 2
     first = ask(client, "What is a fraction?")[-1]
