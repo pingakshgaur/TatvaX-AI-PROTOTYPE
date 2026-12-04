@@ -19,10 +19,34 @@ import logging
 import os
 import tempfile
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode
 
 from tatvax import create_app, db, demo
 
 log = logging.getLogger(__name__)
+
+
+class _VercelPathFix:
+    """Restore original /api/... PATH_INFO when Vercel CLI rewrites /api/(.*) to /api/index.py."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        qs = environ.get("QUERY_STRING", "")
+        if qs and "__vpath=" in qs:
+            pairs = parse_qsl(qs, keep_blank_values=True)
+            vpath = None
+            rest = []
+            for k, v in pairs:
+                if k == "__vpath" and vpath is None:
+                    vpath = v
+                else:
+                    rest.append((k, v))
+            if vpath and vpath.startswith("/api/"):
+                environ["PATH_INFO"] = vpath
+                environ["QUERY_STRING"] = urlencode(rest, doseq=True)
+        return self.wsgi_app(environ, start_response)
 
 
 def _truthy(value: str | None, default: bool = True) -> bool:
@@ -60,7 +84,7 @@ def build_vercel_app(instance_dir: Path | None = None):
     if not os.environ.get("TATVAX_SECRET_KEY"):
         log.warning("TATVAX_SECRET_KEY is not set; sessions will reset across Vercel cold starts.")
 
-    return create_app({
+    flask_app = create_app({
         "INSTANCE_DIR": folder,
         "DATABASE": str(database),
         "DEMO_MODE": demo_enabled,
@@ -71,6 +95,8 @@ def build_vercel_app(instance_dir: Path | None = None):
         "BEHIND_PROXY": behind_proxy,
         "SESSION_COOKIE_SECURE": secure_cookies,
     })
+    flask_app.wsgi_app = _VercelPathFix(flask_app.wsgi_app)
+    return flask_app
 
 
 app = build_vercel_app()

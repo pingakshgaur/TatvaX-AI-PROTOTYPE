@@ -169,3 +169,16 @@ def test_behind_proxy_resolves_client_ip_from_forwarded_for(tmp_path):
     res = app.test_client().get("/api/_test_ip", headers={"X-Forwarded-For": "203.0.113.42"})
     assert res.status_code == 200
     assert res.get_json()["ip"] == "203.0.113.42"
+
+
+def test_vercel_rewrite_vpath_restores_api_route_and_query(tmp_path, monkeypatch):
+    monkeypatch.setenv("TATVAX_SECRET_KEY", "test-vercel-secret-key-0123456789")
+    from api.index import build_vercel_app
+
+    app = build_vercel_app(instance_dir=tmp_path / "vercel-vpath")
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    res = client.get("/api/index.py?__vpath=/api/search&q=BODMAS")
+    assert res.status_code == 200
+    assert len(res.get_json()["results"]) >= 1
