@@ -249,6 +249,12 @@ def _blocked_host(url: str) -> bool:
     return address.is_link_local or address.is_multicast or address.is_unspecified
 
 
+def _ai_locked():
+    if current_app.config.get("DEMO_LOCK_AI"):
+        return error("AI provider settings are read-only in this public demo.", 403)
+    return None
+
+
 @bp.get("/ai")
 @require_permission("manage_ai")
 def ai_settings():
@@ -261,6 +267,8 @@ def update_ai_settings():
     """Save a provider's API key, model and (for Ollama/custom servers) base URL, and optionally make
     it the active provider. An empty api_key removes the saved key. Keys are stored server-side only;
     the API sends back just a short hint unless a teacher explicitly asks to reveal one."""
+    if locked := _ai_locked():
+        return locked
     data = request.get_json(silent=True) or {}
     try:
         pid = _provider_from(data)
@@ -313,6 +321,8 @@ def update_ai_settings():
 @require_permission("manage_ai")
 def reveal_ai_key():
     """The full saved key, shown only when a teacher asks to reveal it in the AI settings tab."""
+    if locked := _ai_locked():
+        return locked
     ai = _ai()
     pid = request.args.get("provider") or ai.active
     if pid not in PROVIDERS:
@@ -328,6 +338,8 @@ def reveal_ai_key():
 @bp.get("/ai/models")
 @require_permission("manage_ai")
 def list_ai_models():
+    if locked := _ai_locked():
+        return locked
     pid = request.args.get("provider") or _ai().active
     if pid not in PROVIDERS:
         return error("Unknown AI provider")
@@ -340,6 +352,8 @@ def list_ai_models():
 @bp.post("/ai/test")
 @require_permission("manage_ai")
 def test_ai():
+    if locked := _ai_locked():
+        return locked
     data = request.get_json(silent=True) or {}
     try:
         pid = _provider_from({"provider": data.get("provider") or _ai().active})

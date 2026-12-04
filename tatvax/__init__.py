@@ -67,7 +67,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.config["VERSION"] = __version__
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    if os.environ.get("TATVAX_BEHIND_PROXY"):
+    if app.config.get("BEHIND_PROXY"):
         from werkzeug.middleware.proxy_fix import ProxyFix
 
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)

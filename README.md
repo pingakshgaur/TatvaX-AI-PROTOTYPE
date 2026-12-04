@@ -803,6 +803,18 @@ gunicorn "run:app" --worker-class gthread --threads 8 --timeout 180 --bind 0.0.0
 5. Set `TATVAX_UTC_OFFSET_MINUTES` if deploying outside India (default `330`).
 6. Ensure `TATVAX_DEMO` is **not** set.
 
+### Deploying the Portfolio Demo on Vercel
+
+The repository includes [`vercel.json`](vercel.json) and [`api/index.py`](api/index.py) configured for an instant, portfolio-ready **Sunrise Public School** demo deployment on Vercel:
+
+- **Static frontend**: Built via `cd frontend && npm ci && npm run build` and served from Vercel's CDN (`frontend/dist`) with full CSP and security headers.
+- **Serverless API**: `/api/*` routes to `api/index.py`, which packages `content/**`, writes SQLite to `/tmp/tatvax-demo`, and **pre-seeds Sunrise Public School on cold start** (preventing first-visitor Owner takeover).
+- **Public demo hardening**: Automatically enables `TATVAX_BEHIND_PROXY=1`, `TATVAX_SECURE_COOKIES=1`, and `TATVAX_DEMO_LOCK_AI=1` (visitors switching to Principal can view the AI Settings UI, but provider mutations/endpoints are read-only).
+
+**Recommended Vercel Environment Variables**:
+- `TATVAX_SECRET_KEY`: Random 64-character hex string so user sessions persist across cold starts.
+- `NVIDIA_API_KEY` *(optional)*: Free NVIDIA API key for live AI responses (never exposed in the UI; omit or set `TATVAX_AI=off` for fast, zero-cost offline Notes Mode).
+
 ---
 
 ## Version History (v1 to v2.8)

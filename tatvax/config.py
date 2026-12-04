@@ -44,7 +44,10 @@ def _load_secret_key(instance_dir: Path) -> str:
 
 def build_config(overrides: dict | None = None) -> dict:
     overrides = overrides or {}
-    instance_dir = Path(overrides.get("INSTANCE_DIR") or os.environ.get("TATVAX_INSTANCE_DIR") or PROJECT_ROOT / "instance")
+    on_vercel = bool(os.environ.get("VERCEL"))
+    demo_mode = bool(overrides.get("DEMO_MODE", _env_bool("TATVAX_DEMO", False)))
+    default_instance = (Path("/tmp") / ("tatvax-demo" if demo_mode else "tatvax")) if on_vercel else (PROJECT_ROOT / "instance")
+    instance_dir = Path(overrides.get("INSTANCE_DIR") or os.environ.get("TATVAX_INSTANCE_DIR") or default_instance)
     instance_dir.mkdir(parents=True, exist_ok=True)
 
 
@@ -70,7 +73,12 @@ def build_config(overrides: dict | None = None) -> dict:
         "GOOGLE_SPEECH_KEY": os.environ.get("TATVAX_GOOGLE_SPEECH_KEY", "").strip(),
         # Set by `python run.py --demo`: shows the demo bar and allows one-click (passwordless)
         # switching between the demo school's accounts. Never set it on a real school's server.
-        "DEMO_MODE": bool(_env_bool("TATVAX_DEMO", False)),
+        "DEMO_MODE": demo_mode,
+        # In a public online demo (such as a Vercel portfolio preview), keep AI provider settings
+        # read-only so visitors switching to Principal can inspect the tab without altering endpoints.
+        "DEMO_LOCK_AI": bool(_env_bool("TATVAX_DEMO_LOCK_AI", on_vercel and demo_mode)),
+        # Trust X-Forwarded-For / X-Forwarded-Proto from a reverse proxy (auto-enabled on Vercel).
+        "BEHIND_PROXY": bool(_env_bool("TATVAX_BEHIND_PROXY", on_vercel)),
         # Set by `python run.py --lan`: phones on the same Wi-Fi can open TatvaX, and the app shows
         # them the address and a QR code. The same port answers on http and https (LAN_HTTPS),
         # because phones only allow the microphone on https. See tatvax/network.py.
@@ -82,7 +90,7 @@ def build_config(overrides: dict | None = None) -> dict:
         "MAX_CONTENT_LENGTH": 2 * 1024 * 1024,
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
-        "SESSION_COOKIE_SECURE": bool(_env_bool("TATVAX_SECURE_COOKIES", False)),
+        "SESSION_COOKIE_SECURE": bool(_env_bool("TATVAX_SECURE_COOKIES", on_vercel)),
         "PERMANENT_SESSION_LIFETIME": timedelta(days=30),
         "JSON_SORT_KEYS": False,
         "TESTING": False,
