@@ -2,7 +2,7 @@
 // and for the account in use, a list of the features worth showing.
 import { ChevronDown, Presentation } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
@@ -20,7 +20,8 @@ function readTourOpen() {
 }
 
 export default function DemoBar() {
-  const { user, notify } = useApp();
+  const { user, notify, reloadApp } = useApp();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [switching, setSwitching] = useState(null);
   const [tourOpen, setTourOpen] = useState(readTourOpen);
@@ -41,7 +42,9 @@ export default function DemoBar() {
     setSwitching(persona.key);
     try {
       const { start } = await api("/api/demo/switch", { method: "POST", body: { persona: persona.key } });
-      window.location.assign(start); // a fresh start, so every page shows the new account
+      await reloadApp();
+      navigate(start);
+      setSwitching(null);
     } catch (err) {
       notify(err.message, { kind: "error" });
       setSwitching(null);

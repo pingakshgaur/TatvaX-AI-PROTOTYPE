@@ -57,13 +57,6 @@
       }
     },
     {
-      "source": "/((?!assets/|icons/|manifest\\.webmanifest$|sw\\.js$|theme-boot\\.js$|favicon\\.ico$).*)",
-      "destination": {
-        "service": "frontend",
-        "path": "/index.html"
-      }
-    },
-    {
       "source": "/(.*)",
       "destination": {
         "service": "frontend"
