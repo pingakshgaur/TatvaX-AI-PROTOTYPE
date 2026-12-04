@@ -49,7 +49,7 @@ def bootstrap():
             "base_permissions": sorted(roles.access(db, None)["permissions"]),
             "demo": bool(current_app.config.get("DEMO_MODE")),
             # Voice input for browsers without their own speech recognition (see /api/stt).
-            "server_speech": bool(current_app.config.get("WEB_SPEECH")),
+            "server_speech": bool(current_app.config.get("WEB_SPEECH") and current_app.config.get("GOOGLE_SPEECH_KEY")),
             # Started with --lan: the same address also answers on https, which phones need for voice.
             "lan_https": bool(current_app.config.get("LAN_MODE") and current_app.config.get("LAN_HTTPS")),
         },

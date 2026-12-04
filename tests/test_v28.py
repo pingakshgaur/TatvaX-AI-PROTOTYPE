@@ -43,6 +43,7 @@ def test_qr_code_only_for_the_servers_own_addresses(lan_app):
 def test_https_urls(lan_app):
     lan_app.config["LAN_HTTPS"] = True
     lan_app.config["LAN_PORT"] = 8443
+    lan_app.config["GOOGLE_SPEECH_KEY"] = "test-speech-key"
     client = lan_app.test_client()
     info = client.get("/api/network").get_json()
     assert info["urls"][0] == "https://192.168.1.20:8443"
@@ -260,12 +261,29 @@ def test_transcribe_reads_googles_answer(monkeypatch):
     calls = {}
 
     def post(url, params, data, headers, timeout):
-        calls.update(url=url, lang=params["lang"], type=headers["Content-Type"])
+        calls.update(url=url, lang=params["lang"], key=params["key"], type=headers["Content-Type"])
         return Answer()
 
+    monkeypatch.setenv("TATVAX_GOOGLE_SPEECH_KEY", "test-speech-key")
     monkeypatch.setattr(speech.requests, "post", post)
     assert speech.transcribe(bytes(3200), "hi-IN") == "namaste"
-    assert calls["url"].startswith("https://") and calls["lang"] == "hi-IN" and "rate=16000" in calls["type"]
+    assert calls["url"].startswith("https://") and calls["lang"] == "hi-IN" and calls["key"] == "test-speech-key"
+    assert "rate=16000" in calls["type"]
 
     Answer.text = '{"result":[]}\n'
     assert speech.transcribe(bytes(3200), "en-IN") == ""
+
+
+def test_transcribe_requires_configured_key(app, monkeypatch):
+    from tatvax import speech
+
+    monkeypatch.delenv("TATVAX_GOOGLE_SPEECH_KEY", raising=False)
+    with pytest.raises(speech.SpeechError):
+        speech.transcribe(bytes(3200), "en-IN")
+
+    app.config["GOOGLE_SPEECH_KEY"] = ""
+    client = app.test_client()
+    assert client.get("/api/bootstrap").get_json()["app"]["server_speech"] is False
+
+    app.config["GOOGLE_SPEECH_KEY"] = "test-speech-key"
+    assert client.get("/api/bootstrap").get_json()["app"]["server_speech"] is True

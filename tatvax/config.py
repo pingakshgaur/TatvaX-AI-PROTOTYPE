@@ -65,8 +65,9 @@ def build_config(overrides: dict | None = None) -> dict:
         # translate endpoint, then MyMemory), which receive the text. TATVAX_WEB_TRANSLATION=off stops that.
         "WEB_TRANSLATION": bool(_env_bool("TATVAX_WEB_TRANSLATION", True)),
         # Voice input in browsers without their own speech recognition (Brave, for one) sends the
-        # recording to Google's free speech service. TATVAX_WEB_SPEECH=off stops that.
+        # recording to Google's speech service when TATVAX_GOOGLE_SPEECH_KEY is set. TATVAX_WEB_SPEECH=off stops that.
         "WEB_SPEECH": bool(_env_bool("TATVAX_WEB_SPEECH", True)),
+        "GOOGLE_SPEECH_KEY": os.environ.get("TATVAX_GOOGLE_SPEECH_KEY", "").strip(),
         # Set by `python run.py --demo`: shows the demo bar and allows one-click (passwordless)
         # switching between the demo school's accounts. Never set it on a real school's server.
         "DEMO_MODE": bool(_env_bool("TATVAX_DEMO", False)),

@@ -6,6 +6,7 @@ Audio is handled in memory, so nothing is written to disk."""
 import io
 import json
 import logging
+import os
 import re
 import unicodedata
 from functools import lru_cache
@@ -73,22 +74,39 @@ SAMPLE_RATE = 16000                         # the browser sends 16 kHz, 16-bit, 
 MAX_SPEECH_SECONDS = 20
 MAX_SPEECH_BYTES = SAMPLE_RATE * 2 * MAX_SPEECH_SECONDS
 
-# Google's speech service for Chromium, with the key Chromium builds ship with; the same free
-# endpoint the browser itself uses for voice typing. TATVAX_WEB_SPEECH=off stops sending audio.
+# Google's speech service endpoint for browsers without built-in Web Speech (Brave, Firefox).
+# Requires TATVAX_GOOGLE_SPEECH_KEY in the environment; TATVAX_WEB_SPEECH=off disables /api/stt.
 _GOOGLE_SPEECH = "https://www.google.com/speech-api/v2/recognize"
-_GOOGLE_SPEECH_KEY = "AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw"
 
 
 class SpeechError(Exception):
     pass
 
 
-def transcribe(pcm: bytes, locale: str) -> str:
+def _speech_key(api_key: str | None = None) -> str:
+    if api_key is not None:
+        return api_key.strip()
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            configured = current_app.config.get("GOOGLE_SPEECH_KEY")
+            if configured:
+                return str(configured).strip()
+    except ImportError:
+        pass
+    return os.environ.get("TATVAX_GOOGLE_SPEECH_KEY", "").strip()
+
+
+def transcribe(pcm: bytes, locale: str, api_key: str | None = None) -> str:
     """Words spoken in 16 kHz 16-bit mono PCM, as text ("" when nothing was understood)."""
+    key = _speech_key(api_key)
+    if not key:
+        raise SpeechError("Speech-to-text API key is not configured (set TATVAX_GOOGLE_SPEECH_KEY)")
     try:
         response = requests.post(
             _GOOGLE_SPEECH,
-            params={"client": "chromium", "lang": locale, "key": _GOOGLE_SPEECH_KEY, "output": "json"},
+            params={"client": "chromium", "lang": locale, "key": key, "output": "json"},
             data=pcm,
             headers={"Content-Type": f"audio/l16; rate={SAMPLE_RATE}"},
             timeout=20,

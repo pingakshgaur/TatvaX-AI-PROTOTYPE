@@ -483,6 +483,7 @@ All variables are optional and can be placed in a `.env` file (see [`.env.exampl
 | `TATVAX_UTC_OFFSET_MINUTES` | `330` | School timezone offset in minutes from UTC (`330` = India IST). Controls streaks, daily goals, and due dates. |
 | `TATVAX_WEB_TRANSLATION` | `on` | Set to `off` to prevent sending text to Google Translate / MyMemory when no AI provider is active. |
 | `TATVAX_WEB_SPEECH` | `on` | Set to `off` to disable `/api/stt` forwarding recordings to Google's speech endpoint. |
+| `TATVAX_GOOGLE_SPEECH_KEY` | `""` | Optional Google speech API key enabling server-side `/api/stt` fallback for Brave/Firefox. |
 
 ---
 
