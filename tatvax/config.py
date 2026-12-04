@@ -1,5 +1,6 @@
 """Runtime configuration, read from environment variables (and an optional .env file)."""
 
+import hashlib
 import os
 import secrets
 from datetime import timedelta
@@ -20,6 +21,16 @@ def _load_secret_key(instance_dir: Path) -> str:
     configured = os.environ.get("TATVAX_SECRET_KEY")
     if configured:
         return configured
+    if os.environ.get("VERCEL"):
+        # Across Vercel serverless instances /tmp is not shared, so derive a consistent key
+        # from Vercel's project/deployment identity if TATVAX_SECRET_KEY wasn't set explicitly.
+        seed = (
+            os.environ.get("VERCEL_PROJECT_ID")
+            or os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+            or os.environ.get("VERCEL_URL")
+            or "tatvax-vercel-demo"
+        )
+        return hashlib.sha256(f"tatvax-session:{seed}".encode("utf-8")).hexdigest()
     key_file = instance_dir / "secret_key"
     if not key_file.exists():
         # Several worker processes may start at once. Write the key to a private temporary file and

@@ -311,7 +311,6 @@ def _resolve_ip_sandbox() -> str:
             shutil.rmtree(box, ignore_errors=True)
             box.mkdir(parents=True, exist_ok=True)
             shutil.copy2(template, db_path)
-            session.clear()
         marker.touch()
     return str(db_path)
 
