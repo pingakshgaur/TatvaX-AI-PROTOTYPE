@@ -280,7 +280,8 @@ class Tutor:
     # ------------------------------------------------------------------ main entry
 
     def answer(self, conn, user, question: str, mode: str, subject: str | None,
-               language: str, conversation_id: int | None, image: dict | None = None) -> Iterator[dict]:
+               language: str, conversation_id: int | None, image: dict | None = None,
+               client_history: list | None = None) -> Iterator[dict]:
         if conversation_id:
             convo = conn.execute(
                 "SELECT * FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user["id"])
@@ -315,6 +316,23 @@ class Tutor:
             conversation_id = cur.lastrowid
             conn.commit()
         history = self.load_history(conn, conversation_id)
+        if not history and client_history:
+            from flask import current_app, has_app_context
+
+            if has_app_context() and current_app.config.get("DEMO_MODE"):
+                sanitized = []
+                for turn in client_history[-12:]:
+                    if not isinstance(turn, dict):
+                        continue
+                    r, c = turn.get("role"), str(turn.get("content") or "").strip()[:2000]
+                    if r in ("user", "assistant") and c:
+                        if sanitized and sanitized[-1]["role"] == r:
+                            sanitized[-1]["content"] += "\n\n" + c
+                        else:
+                            sanitized.append({"role": r, "content": c})
+                while sanitized and sanitized[0]["role"] != "user":
+                    sanitized = sanitized[1:]
+                history = sanitized
         # Teachers and leaders get a staff assistant instead of a tutor (see staff.py).
         who = staff.persona(conn, user)
         is_staff = who != staff.STUDENT

@@ -288,11 +288,10 @@ export default function TeacherConsole() {
     const signedIn = user && !user.is_guest;
     return (
       <Panel>
-        <EmptyState icon={Lock} title={signedIn ? "Your role doesn't include the Admin Console" : "Admin access required"}
-          action={!signedIn && <button className="btn" type="button" onClick={() => openAccount("login")}>{t("sign_in")}</button>}>
+        <EmptyState icon={Lock} title={signedIn ? "Your role doesn't include the Admin Console" : "Admin access required"}>
           {signedIn
             ? "Ask someone with a higher role, such as an Admin or the Owner, to give you a role with the access you need."
-            : "Sign in with a teacher account to view class analytics and edit the study notes."}
+            : "Choose Principal or Teacher in the Demo bar above to view class analytics and edit the study notes."}
         </EmptyState>
       </Panel>
     );

@@ -171,17 +171,6 @@ export default function ProfileMenu({ onAccount, onPhone, onFeedback }) {
           </section>
 
           <div className="menu-list">
-            {!registered && (
-              <>
-                <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onAccount("register"); }}>
-                  <span className="mi-icon" style={{ background: "var(--c-teal)" }}><UserPlus size={16} /></span> Create a free account
-                  <span className="mi-meta">Save progress</span>
-                </button>
-                <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onAccount("login"); }}>
-                  <span className="mi-icon" style={{ background: "var(--c-indigo)" }}><LogIn size={16} /></span> Sign in
-                </button>
-              </>
-            )}
             <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onAccount("settings"); }}>
               <span className="mi-icon" style={{ background: "var(--c-plum)" }}><Settings size={16} /></span> {t("settings")}
               <span className="mi-meta">Language, theme, goal</span>

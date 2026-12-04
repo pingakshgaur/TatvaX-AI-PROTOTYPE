@@ -72,29 +72,12 @@ function RegisterForm({ onDone }) {
   );
 }
 
-export function AccountDialog({ open, onClose, initialTab, onFeedback }) {
-  const { t, user } = useApp();
-  const registered = user && !user.is_guest;
-  const tabs = registered ? ["settings"] : ["login", "register", "settings"];
-  const [tab, setTab] = useState(tabs[0]);
-  useEffect(() => {
-    if (open) setTab(initialTab && tabs.includes(initialTab) ? initialTab : tabs[0]);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const labels = { login: t("sign_in"), register: t("create_account"), settings: t("settings") };
+export function AccountDialog({ open, onClose, onFeedback }) {
+  const { t } = useApp();
 
   return (
-    <Dialog open={open} onClose={onClose} title={registered ? t("settings") : t("account")} className={tab === "settings" ? "settings-dialog" : ""}>
-      {!registered && <p className="hint" style={{ marginTop: 0 }}>{t("guest_note")}</p>}
-      {tabs.length > 1 && (
-        <div className="segmented" role="group" style={{ marginBottom: 18, display: "flex" }}>
-          {tabs.map((name) => (
-            <button key={name} type="button" style={{ flex: 1 }} aria-pressed={tab === name} onClick={() => setTab(name)}>{labels[name]}</button>
-          ))}
-        </div>
-      )}
-      {tab === "login" && <SignInForm onDone={onClose} />}
-      {tab === "register" && <RegisterForm onDone={onClose} />}
-      {tab === "settings" && <Settings onDone={onClose} onFeedback={onFeedback} />}
+    <Dialog open={open} onClose={onClose} title={t("settings")} className="settings-dialog">
+      <Settings onDone={onClose} onFeedback={onFeedback} />
     </Dialog>
   );
 }

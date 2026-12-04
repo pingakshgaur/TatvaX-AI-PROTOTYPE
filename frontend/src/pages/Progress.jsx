@@ -55,10 +55,7 @@ export default function Progress() {
   return (
     <>
       <PageHeader eyebrow={t("group_account")} title={t("progress_title")}
-        actions={<>
-          <ExportMenu kind="report" label="Export report" className="btn btn-secondary" />
-          {user?.is_guest && <button className="btn" type="button" onClick={() => openAccount("register")}>{t("create_account")}</button>}
-        </>} />
+        actions={<ExportMenu kind="report" label="Export report" className="btn btn-secondary" />} />
       {user?.is_guest && (
         <div className="panel" style={{ marginBottom: 20, background: "var(--accent-tint)", borderColor: "transparent" }}>
           <div className="panel-body small">{t("guest_note")}</div>

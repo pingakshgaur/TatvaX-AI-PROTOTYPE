@@ -109,7 +109,8 @@ def chat():
 
     # The answer keeps streaming after this view returns, so it gets its own connection.
     conn = connect(active_database_path())
-    events = services().tutor.answer(conn, user, message, mode, data.get("subject"), language, conversation_id, image)
+    client_history = data.get("history") if isinstance(data.get("history"), list) else None
+    events = services().tutor.answer(conn, user, message, mode, data.get("subject"), language, conversation_id, image, client_history)
     try:
         first = next(events)  # validation errors surface here, before streaming starts
     except ValueError as exc:

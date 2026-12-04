@@ -307,12 +307,27 @@ export default function Chat({ mode }) {
   const streamingIdRef = useRef(null); // conversation the current answer belongs to
   const [announcement, setAnnouncement] = useState("");
 
+  const cacheKey = `tatvax.chats.${user?.id ?? "guest"}.${mode}.${mode === "subject" ? slug : "helpdesk"}`;
+  const readCache = useCallback(() => {
+    try { return JSON.parse(sessionStorage.getItem(cacheKey) || "{}"); } catch { return {}; }
+  }, [cacheKey]);
+  const writeCache = useCallback((next) => {
+    try { sessionStorage.setItem(cacheKey, JSON.stringify(next)); } catch { /* ignore */ }
+  }, [cacheKey]);
+
   const loadHistory = useCallback(async () => {
     const query = new URLSearchParams({ mode });
     if (mode === "subject") query.set("subject", slug);
-    const { conversations: list } = await api(`/api/conversations?${query}`).catch(() => ({ conversations: [] }));
-    setConversations(list);
-  }, [mode, slug]);
+    const { conversations: serverList } = await api(`/api/conversations?${query}`).catch(() => ({ conversations: [] }));
+    const cached = readCache();
+    const byId = new Map();
+    for (const item of serverList) byId.set(item.id, item);
+    for (const item of Object.values(cached)) {
+      if (!byId.has(item.id)) byId.set(item.id, { id: item.id, title: item.title, updated_at: item.updated_at });
+    }
+    const merged = [...byId.values()].sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+    setConversations(merged);
+  }, [mode, slug, readCache]);
 
   useEffect(() => { loadHistory(); }, [loadHistory, user?.id]);
 
@@ -353,11 +368,20 @@ export default function Chat({ mode }) {
         stickRef.current = true;
       })
       .catch((err) => {
-        if (err instanceof ApiError && err.status === 404) navigate(base, { replace: true });
-        else notify(err.message, { kind: "error" });
+        if (err instanceof ApiError && err.status === 404) {
+          const cached = readCache()[String(conversationId)];
+          if (cached?.messages?.length) {
+            setMessages(cached.messages);
+            stickRef.current = true;
+          } else {
+            navigate(base, { replace: true });
+          }
+        } else {
+          notify(err.message, { kind: "error" });
+        }
       });
     return () => { live = false; };
-  }, [conversationId, base, navigate, notify, cancelStream]);
+  }, [conversationId, base, navigate, notify, cancelStream, readCache]);
 
   useLayoutEffect(() => {
     const el = threadRef.current;
@@ -400,15 +424,22 @@ export default function Chat({ mode }) {
     };
     const schedule = () => { if (!bufferRef.current.frame) bufferRef.current.frame = requestAnimationFrame(flush); };
 
+    const priorTurns = messages
+      .filter((m) => !m.pending && m.content && (m.role === "user" || m.role === "assistant"))
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: m.content }));
+    let activeId = conversationId || createdIdRef.current || null;
+
     try {
       await streamChat({
         message: text, image: image || undefined, mode, subject: mode === "subject" ? slug : undefined,
-        language: lang, conversation_id: conversationId || createdIdRef.current || null,
+        language: lang, conversation_id: activeId, history: priorTurns,
       }, (event) => {
         if (!current()) return;
         if (event.type === "start") {
+          activeId = event.conversation_id;
           streamingIdRef.current = event.conversation_id;
-          if (!conversationId && createdIdRef.current !== event.conversation_id) {
+          if (conversationId !== event.conversation_id && createdIdRef.current !== event.conversation_id) {
             createdIdRef.current = event.conversation_id;
             navigate(`${base}/${event.conversation_id}`, { replace: true });
           }
@@ -426,6 +457,13 @@ export default function Chat({ mode }) {
             next[last] = { ...next[last], id: event.message_id, content: bufferRef.current.text, pending: false,
               engine: event.engine, sources: event.sources, suggestions: event.suggestions };
             if (next[last - 1]?.role === "user") next[last - 1] = { ...next[last - 1], id: event.user_message_id };
+            if (activeId) {
+              const firstUser = next.find((m) => m.role === "user")?.content || text;
+              const titleText = firstUser.length > 60 ? `${firstUser.slice(0, 60)}…` : firstUser;
+              const cached = readCache();
+              cached[String(activeId)] = { id: activeId, title: titleText, updated_at: new Date().toISOString(), messages: next };
+              writeCache(cached);
+            }
             return next;
           });
           celebrate(event);
@@ -458,7 +496,7 @@ export default function Chat({ mode }) {
         textareaRef.current?.focus();
       }
     }
-  }, [app, base, celebrate, conversationId, lang, loadHistory, mode, navigate, notify, slug, t]);
+  }, [app, base, celebrate, conversationId, lang, loadHistory, messages, mode, navigate, notify, readCache, slug, t, writeCache]);
 
   // A question passed from the overview page (?q=) is sent once.
   useEffect(() => {
@@ -552,8 +590,11 @@ export default function Chat({ mode }) {
   const confirmDelete = async () => {
     const id = pendingDelete.id;
     setPendingDelete(null);
+    const cached = readCache();
+    delete cached[String(id)];
+    writeCache(cached);
     try {
-      await api(`/api/conversations/${id}`, { method: "DELETE" });
+      await api(`/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
       if (id === conversationId) navigate(base);
       loadHistory();
     } catch (err) {

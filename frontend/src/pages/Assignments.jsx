@@ -62,9 +62,8 @@ export default function Assignments() {
     return (
       <>
         <PageHeader eyebrow={t("group_learn")} title={t("nav_assignments")} lede="Work your teacher sets for your class appears here." />
-        <EmptyState title="Sign in to see your assignments"
-          action={<button className="btn" type="button" onClick={() => openAccount("register")}><UserPlus size={15} /> Create a free account</button>}>
-          Assignments are set for classes, so they need an account. Add your class in Settings so you see the right work.
+        <EmptyState title="Switch to a student account to view assignments">
+          Assignments are set for classes. Choose a student persona such as Star student or Hindi learner in the Demo bar above.
         </EmptyState>
       </>
     );

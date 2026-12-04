@@ -152,8 +152,21 @@ export function AppProvider({ children }) {
       setXpPop({ id, amount: reward.xp_gained });
       setTimeout(() => setXpPop((pop) => (pop?.id === id ? null : pop)), 1900);
     }
+    // Deduplicate badge celebrations per user in sessionStorage so serverless cold starts
+    // never re-trigger the same achievement popup (e.g. "First Step") twice.
+    const badgeKey = `tatvax.seen-badges.${user?.id ?? "guest"}`;
+    let seen = new Set();
+    try { seen = new Set(JSON.parse(sessionStorage.getItem(badgeKey) || "[]")); } catch { /* ignore */ }
+    const freshBadges = (reward.badges || []).filter((badge) => {
+      if (!badge?.id || seen.has(badge.id)) return false;
+      seen.add(badge.id);
+      return true;
+    });
+    if (freshBadges.length) {
+      try { sessionStorage.setItem(badgeKey, JSON.stringify([...seen])); } catch { /* ignore */ }
+    }
     const queue = [
-      ...(reward.badges || []).map((badge) => ({ type: "badge", badge })),
+      ...freshBadges.map((badge) => ({ type: "badge", badge })),
       ...(reward.level_up ? [{ type: "level", level: reward.level_up }] : []),
       ...(reward.goal?.reached_now ? [{ type: "goal", goal: reward.goal }] : []),
     ].map((item) => ({ ...item, id: ++toastId.current }));
