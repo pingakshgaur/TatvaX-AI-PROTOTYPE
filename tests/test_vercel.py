@@ -182,3 +182,22 @@ def test_vercel_rewrite_vpath_restores_api_route_and_query(tmp_path, monkeypatch
     res = client.get("/api/index.py?__vpath=/api/search&q=BODMAS")
     assert res.status_code == 200
     assert len(res.get_json()["results"]) >= 1
+
+
+def test_stale_conversation_id_recovers_in_demo_mode(tmp_path, monkeypatch):
+    monkeypatch.setenv("TATVAX_SECRET_KEY", "test-vercel-secret-key-0123456789")
+    limiter.reset()
+    from api.index import build_vercel_app
+
+    app = build_vercel_app(instance_dir=tmp_path / "vercel-stale-convo")
+    app.config["TESTING"] = True
+    app.config["AI_ALLOWED"] = False
+    client = app.test_client()
+
+    # Posting with a stale conversation_id (e.g. after 5-min reset or cold start) starts a fresh chat cleanly.
+    res = client.post(
+        "/api/chat",
+        json={"message": "What is BODMAS?", "mode": "subject", "subject": "mathematics", "conversation_id": 999999},
+    )
+    assert res.status_code == 200
+    res.get_data()

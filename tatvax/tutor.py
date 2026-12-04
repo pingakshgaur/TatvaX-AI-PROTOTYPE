@@ -286,7 +286,16 @@ class Tutor:
                 "SELECT * FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user["id"])
             ).fetchone()
             if convo is None:
-                raise ValueError("Conversation not found")
+                from flask import current_app, has_app_context
+
+                # On ephemeral serverless/demo sandboxes, an old tab's conversation_id may have been
+                # reset after inactivity; start a fresh conversation seamlessly if the ID no longer exists.
+                exists = conn.execute("SELECT 1 FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
+                if has_app_context() and current_app.config.get("DEMO_MODE") and exists is None:
+                    conversation_id = None
+                else:
+                    raise ValueError("Conversation not found")
+        if conversation_id:
             mode, subject = convo["mode"], convo["subject"]  # a conversation keeps its original scope
             try:
                 docs, scope = self.resolve_scope(conn, mode, subject)
