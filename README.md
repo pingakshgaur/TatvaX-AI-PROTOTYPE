@@ -14,7 +14,7 @@ Students ask questions by typing, speaking, or attaching photos in any of **16 I
 | **Mobile & LAN** | Phone-first PWA with bottom tab bar, swipe gestures, haptics, wake lock, QR code onboarding, and single-port HTTP + HTTPS LAN server |
 | **Backend & Storage** | Python 3.10+ / Flask 3.1, SQLite (WAL mode, 18 core tables), BM25 Indic-safe search, NDJSON streaming |
 | **Frontend** | React 18, React Router 7, Vite 6, custom zero-framework design system (5 themes), KaTeX math, self-hosted fonts |
-| **Quality Assurance** | 184 automated `pytest` tests across 13 suites, GitHub Actions CI (Python 3.11 & 3.13 + Node 20 build) |
+| **Quality Assurance** | 210 automated `pytest` tests across 14 suites, GitHub Actions CI (Python 3.11 & 3.13 + Node 20 build) |
 
 ---
 
@@ -297,10 +297,9 @@ Implemented in `tatvax/gamification.py` and `frontend/src/components/Celebration
 - **Study To-Do Planner (`tatvax/todos.py`, `frontend/src/pages/Todos.jsx`)**:
   - Up to **500 tasks** per learner with notes (up to 4,000 chars), priority (`low`, `medium`, `high`, `urgent`), due date, subject link, internal page link (e.g., from assessment results or study note chapters), up to 8 tags, and up to 30 subtasks.
   - Views for All, Active, Today, Upcoming, Overdue, and Done; drag-and-drop manual reordering, duplication, undoable delete (6-second undo toast), bulk actions, a Profile Menu quick panel, and a once-a-day due reminder toast.
-- **Standalone Printable PDF Reports (`tatvax/reports.py`, `frontend/src/pages/Print.jsx`)**:
-  - `/print/notes/:slug`: Formatted study notes with cover, table of contents, chapters, callouts, and `.md` download.
-  - `/print/assessment/:id`: Completed assessment report (score band, subject breakdown, every question with explanation) or blank question paper.
-  - `/print/report` & `/print/student/:id`: 30-day student progress report (level, XP, streak, active days, per-subject mastery, review deck status, assignments, badges) for parents and school records.
+- **Same-Page Multi-Format Exports (`frontend/src/components/ExportMenu.jsx`, `frontend/src/lib/exportDoc.js`)**:
+  - Every **Export** button (Study Notes, Subjects, Assessment Results, Assessment History, Progress, Settings, and Admin Console student tables) opens a compact same-page dropdown menu offering **PDF Document (`.pdf`, via lazy-loaded `jspdf`)**, **Word Document (`.doc`)**, **Markdown (`.md`)**, and **PNG Image Card (`.png`)** downloads directly on the page (no print tab or `Ctrl+P` needed).
+  - All exported files embed **TatvaX AI** and deployment URL watermarks (configured centrally via `WATERMARK_URL` in `frontend/src/lib/exportDoc.js`).
 
 ---
 
@@ -477,8 +476,13 @@ All variables are optional and can be placed in a `.env` file (see [`.env.exampl
 | `TATVAX_DEBUG` | `0` | Enables Flask debug reloader (plain HTTP only). |
 | `TATVAX_LAN` | `0` | Equivalent to `python run.py --lan`. |
 | `TATVAX_HTTPS` | `on` (with `--lan`) | Set to `off` to disable self-signed HTTPS in LAN mode. |
-| `TATVAX_DEMO` | `0` | Enables `--demo` mode and `/api/demo/*` endpoints. **Never enable in production.** |
+| `TATVAX_DEMO` | `0` | Enables `--demo` mode and `/api/demo/*` endpoints (`1` by default on Vercel). |
+| `TATVAX_DEMO_LOCK_AI` | `0` (`1` on Vercel demo) | Locks AI provider mutations (`403`) and renders a greyed-out blurred decoy box in **Admin Console > AI settings** while real keys stay strictly server-side. |
+| `TATVAX_DEMO_ISOLATE_IP` | `0` (`1` on Vercel demo) | Gives each visitor IP its own isolated copy of the demo SQLite database. |
+| `TATVAX_DEMO_IP_TTL` | `300` | Seconds of inactivity (default 5 minutes) after which an IP's demo sandbox is silently reset and deleted to save cloud `/tmp` space. |
+| `TATVAX_AI_PROVIDER` | *(auto-detected)* | Optional explicit provider ID (`groq`, `nvidia`, `gemini`, etc.). When unset, TatvaX auto-selects the first provider with an environment API key. |
 | `TATVAX_CHAT_RATE_LIMIT` | `20` | Max chat requests per minute per learner. |
+| `TATVAX_IP_CHAT_RATE_LIMIT` | `0` (`10` on Vercel) | Max AI requests per minute per IP address across `/api/chat`, AI `/api/quiz`, and AI `/api/translate`. |
 | `TATVAX_SHARED_RATE_LIMIT` | `0` | Set to `1` to store sliding-window rate limits in SQLite for multi-worker deployments. |
 | `TATVAX_UTC_OFFSET_MINUTES` | `330` | School timezone offset in minutes from UTC (`330` = India IST). Controls streaks, daily goals, and due dates. |
 | `TATVAX_WEB_TRANSLATION` | `on` | Set to `off` to prevent sending text to Google Translate / MyMemory when no AI provider is active. |
@@ -756,7 +760,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-All **184 automated tests** run completely offline in isolated temporary SQLite databases (`tests/conftest.py` resets rate limits and stubs network translation):
+All **210 automated tests** run completely offline in isolated temporary SQLite databases (`tests/conftest.py` resets rate limits and stubs network translation):
 
 | Test Suite | Tests | Focus Area |
 |---|---:|---|
@@ -773,7 +777,8 @@ All **184 automated tests** run completely offline in isolated temporary SQLite 
 | `tests/test_v26.py` | 14 | Leitner review deck, assignments, progress reports, photo questions, 16 languages, shared rate limit |
 | `tests/test_v261.py` | 34 | Regression suite: photo prep, stream abort, exam fairness, SSRF blocking, multi-worker sync |
 | `tests/test_v28.py` | 18 | LAN discovery, QR SVG/terminal, self-signed TLS, dual HTTP/HTTPS server, `/api/stt` |
-| **Total** | **184** | |
+| `tests/test_vercel.py` | 7 | Vercel Services defaults, cold-start Owner protection, decoy AI lock, 10 rpm per-IP cap, 5-min IP sandboxes, stale chat recovery |
+| **Total** | **210** | *(includes parameterized cases)* |
 
 ### Continuous Integration (`.github/workflows/ci.yml`)
 
@@ -803,17 +808,23 @@ gunicorn "run:app" --worker-class gthread --threads 8 --timeout 180 --bind 0.0.0
 5. Set `TATVAX_UTC_OFFSET_MINUTES` if deploying outside India (default `330`).
 6. Ensure `TATVAX_DEMO` is **not** set.
 
-### Deploying the Portfolio Demo on Vercel
+### Deploying the Portfolio Demo on Vercel (`Production` Branch)
 
-The repository includes [`vercel.json`](vercel.json) and [`api/index.py`](api/index.py) configured for an instant, portfolio-ready **Sunrise Public School** demo deployment on Vercel:
+The `Production` branch is configured for **Vercel Multi-Service** deployment via [`vercel.json`](vercel.json), [`frontend/vercel.json`](frontend/vercel.json), and [`api/index.py`](api/index.py):
 
-- **Static frontend**: Built via `cd frontend && npm ci && npm run build` and served from Vercel's CDN (`frontend/dist`) with full CSP and security headers.
-- **Serverless API**: `/api/*` routes to `api/index.py`, which packages `content/**`, writes SQLite to `/tmp/tatvax-demo`, and **pre-seeds Sunrise Public School on cold start** (preventing first-visitor Owner takeover).
-- **Public demo hardening**: Automatically enables `TATVAX_BEHIND_PROXY=1`, `TATVAX_SECURE_COOKIES=1`, and `TATVAX_DEMO_LOCK_AI=1` (visitors switching to Principal can view the AI Settings UI, but provider mutations/endpoints are read-only).
+- **Multi-Service Architecture**:
+  - `frontend` (`root: "frontend"`, Vite): Builds and serves the React SPA from Vercel's CDN with full CSP/security headers and SPA `index.html` fallback (`frontend/vercel.json`).
+  - `app` (`root: "."`, Flask, `entrypoint: "api/index.py"`): Serves `/api/*`, bundles `content/**`, and pre-seeds **Sunrise Public School** on cold start into `/tmp/tatvax-demo/template/tatvax.db` (preventing first-visitor Owner takeover).
+- **Portfolio Demo Experience & Hardening**:
+  - **Zero-reload Persona Switching**: The Demo Bar switches instantly between 6 accounts (Principal, Teacher, Class Monitor, Star student, Hindi learner, New visitor) in-place with no Sign-in/Sign-up UI clutter and no **On your phone** LAN dialog.
+  - **Admin Console & Decoy AI Panel**: The Teacher Console is titled **Admin Console**, and **AI settings** renders a greyed-out blurred decoy card (`DEMO_LOCK_AI=1`) while real API keys (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `GEMINI_API_KEY`, etc.) are auto-detected strictly from Vercel Environment Variables.
+  - **Abuse & Privacy Protections**: Enforces **10 AI requests/minute per IP address** (`TATVAX_IP_CHAT_RATE_LIMIT=10`), disables image uploads in TatvAI (`403`), and gives every visitor IP an **isolated SQLite sandbox** (`TATVAX_DEMO_ISOLATE_IP=1`) that silently resets and deletes after **5 minutes** of inactivity (`TATVAX_DEMO_IP_TTL=300`).
+  - **Serverless Continuity**: Consistent session key derivation across serverless instances, `sessionStorage` chat history + client `history` fallback across cold starts, stale `conversation_id` recovery, and session-scoped achievement deduplication.
+  - **Same-Page Watermarked Exports**: Compact Export dropdowns download real `.pdf`, `.doc`, `.md`, and `.png` files embedded with TatvaX AI + deployment URL watermarks.
 
-**Recommended Vercel Environment Variables**:
-- `TATVAX_SECRET_KEY`: Random 64-character hex string so user sessions persist across cold starts.
-- `NVIDIA_API_KEY` *(optional)*: Free NVIDIA API key for live AI responses (never exposed in the UI; omit or set `TATVAX_AI=off` for fast, zero-cost offline Notes Mode).
+**Vercel Environment Variables**:
+- `TATVAX_SECRET_KEY`: Random 64-character hex string for persistent session signing.
+- Any provider API key (e.g. `GROQ_API_KEY`, `NVIDIA_API_KEY`, or `GEMINI_API_KEY`): Automatically powers TatvAI on the backend without ever being exposed to the frontend (omit or set `TATVAX_AI=off` for zero-cost offline Notes Mode).
 
 ---
 
