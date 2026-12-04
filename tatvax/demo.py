@@ -598,7 +598,7 @@ def switch():
         return blocked
     from .db import get_db
     from .security import error
-    from .users import _login
+    from .users import _login, current_user, public_user
 
     key = (request.get_json(silent=True) or {}).get("persona")
     persona = next((p for p in PERSONAS if p["key"] == key), None)
@@ -606,12 +606,12 @@ def switch():
         return error("Unknown demo account")
     if persona["email"] is None:
         session.clear()  # a brand-new visitor: the next request makes a fresh guest profile
-        return {"ok": True, "start": persona["start"]}
+        return {"ok": True, "start": persona["start"], "user": None}
     row = get_db().execute("SELECT id FROM users WHERE email = ? AND is_guest = 0", (persona["email"],)).fetchone()
     if row is None:
         return error("That demo account doesn't exist. Rebuild the demo with: python run.py --demo-reset", 404)
     _login(row["id"])
-    return {"ok": True, "start": persona["start"]}
+    return {"ok": True, "start": persona["start"], "user": public_user(current_user())}
 
 
 # --------------------------------------------------------------------------- entry points

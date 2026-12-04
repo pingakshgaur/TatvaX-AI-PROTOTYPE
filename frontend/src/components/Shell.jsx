@@ -211,7 +211,7 @@ export default function Shell() {
           {app.demo && <DemoBar />}
           {!online && <div className="offline-bar" role="status">{t("offline")}</div>}
           <main id="main" tabIndex={-1} className={fullBleed ? "" : "page"}>
-            <div className={fullBleed ? "" : "page-enter"} key={fullBleed ? "chat" : location.pathname}>
+            <div className={fullBleed ? "" : "page-enter"} key={`${user?.id ?? "guest"}-${fullBleed ? "chat" : location.pathname}`}>
               <Suspense fallback={<Loading />}><Outlet /></Suspense>
             </div>
           </main>

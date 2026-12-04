@@ -20,7 +20,7 @@ function readTourOpen() {
 }
 
 export default function DemoBar() {
-  const { user, notify, reloadApp } = useApp();
+  const { user, setUser, notify, reloadApp } = useApp();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [switching, setSwitching] = useState(null);
@@ -41,7 +41,8 @@ export default function DemoBar() {
     if (persona.key === active?.key) { setTourOpen(true); return; }
     setSwitching(persona.key);
     try {
-      const { start } = await api("/api/demo/switch", { method: "POST", body: { persona: persona.key } });
+      const { start, user: nextUser } = await api("/api/demo/switch", { method: "POST", body: { persona: persona.key } });
+      setUser(nextUser ?? null);
       await reloadApp();
       navigate(start);
       setSwitching(null);

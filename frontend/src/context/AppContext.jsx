@@ -174,7 +174,18 @@ export function AppProvider({ children }) {
 
   const reloadApp = useCallback(async () => {
     const data = await api("/api/bootstrap");
+    setSchoolClock(data.app.utc_offset_minutes);
+    noteUser(data.user);
     setApp(data.app);
+    setUserState(data.user);
+    if (data.user?.theme) applyTheme(data.user.theme);
+    const codes = data.app.languages.map((l) => l.code);
+    const browser = (navigator.language || "en").split("-")[0];
+    const preferred = data.user && !data.user.is_guest
+      ? data.user.language
+      : [data.user?.language, readStorage("tatvax.lang"), browser].find((c) => c && codes.includes(c));
+    setLangState(preferred || "en");
+    setProgressVersion((v) => v + 1);
   }, []);
 
   const languageInfo = useCallback(
