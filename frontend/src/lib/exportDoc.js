@@ -190,27 +190,12 @@ async function downloadPdf(payload) {
   const maxW = pageW - margin * 2;
   let y = 58;
 
-  const paintWatermark = () => {
-    doc.saveGraphicsState();
-    doc.setTextColor(215, 222, 224);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(26);
-    doc.text(WATERMARK_BRAND, pageW / 2, pageH / 2 - 14, { align: "center", angle: 32 });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(13);
-    doc.text(WATERMARK_URL, pageW / 2, pageH / 2 + 12, { align: "center", angle: 32 });
-    doc.restoreGraphicsState();
-  };
-
   const ensureSpace = (needed) => {
     if (y + needed > pageH - 58) {
       doc.addPage();
-      paintWatermark();
       y = 58;
     }
   };
-
-  paintWatermark();
 
   // Header band
   doc.setFillColor(15, 90, 87);
@@ -262,17 +247,26 @@ async function downloadPdf(payload) {
     y += 10;
   }
 
-  // Footer on every page
+  // Subtle corner logo + watermark in the bottom edge of every page
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p += 1) {
     doc.setPage(p);
-    doc.setDrawColor(220, 224, 220);
-    doc.line(margin, pageH - 38, pageW - margin, pageH - 38);
-    doc.setTextColor(120, 128, 136);
+    doc.setDrawColor(225, 229, 226);
+    doc.line(margin, pageH - 40, pageW - margin, pageH - 40);
+
+    // Subtle low-opacity TatvaX logo badge in bottom-left corner
+    doc.setFillColor(155, 190, 188);
+    doc.roundedRect(margin, pageH - 31, 14, 14, 2.5, 2.5, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text("T", margin + 7, pageH - 21, { align: "center" });
+
+    doc.setTextColor(150, 158, 165);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
-    doc.text(`Watermarked by ${WATERMARK_TEXT}`, margin, pageH - 22);
-    doc.text(`Page ${p} of ${totalPages}`, pageW - margin, pageH - 22, { align: "right" });
+    doc.text(WATERMARK_TEXT, margin + 20, pageH - 21);
+    doc.text(`Page ${p} of ${totalPages}`, pageW - margin, pageH - 21, { align: "right" });
   }
 
   doc.save(`${payload.filename}.pdf`);
@@ -293,8 +287,11 @@ function downloadDoc(payload) {
   <h1 style="margin:18px 0 4px;">${escHtml(payload.title)}</h1>
   <p style="color:#5c6670;font-size:13px;margin-top:0;">${escHtml(payload.meta)}</p>
   ${sectionsHtml}
-  <hr style="border:none;border-top:1px solid #d9e2e0;margin-top:28px;" />
-  <p style="color:#7a848e;font-size:11px;">Watermarked by ${escHtml(WATERMARK_TEXT)}</p>
+  <hr style="border:none;border-top:1px solid #e2e7e5;margin-top:28px;" />
+  <p style="text-align:right;color:#8c969f;font-size:11px;opacity:0.75;">
+    <span style="display:inline-block;background:#0f5a57;color:#fff;padding:1px 6px;border-radius:3px;font-weight:bold;margin-right:6px;">त</span>
+    ${escHtml(WATERMARK_TEXT)}
+  </p>
 </body></html>`;
   triggerDownload(new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" }), `${payload.filename}.doc`);
 }
@@ -331,18 +328,6 @@ async function downloadPng(payload) {
   // Paper background
   ctx.fillStyle = "#f5f3ee";
   ctx.fillRect(0, 0, width, height);
-
-  // Diagonal watermarks
-  ctx.save();
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate(-0.42);
-  ctx.fillStyle = "rgba(15, 90, 87, 0.065)";
-  ctx.font = "700 44px system-ui, -apple-system, sans-serif";
-  ctx.textAlign = "center";
-  for (let row = -height; row <= height; row += 220) {
-    ctx.fillText(`${WATERMARK_BRAND}  ·  ${WATERMARK_URL}`, 0, row);
-  }
-  ctx.restore();
 
   // Top brand strip
   ctx.fillStyle = "#0f5a57";
@@ -404,12 +389,25 @@ async function downloadPng(payload) {
     }
   }
 
-  // Footer watermark bar
-  ctx.fillStyle = "#e8ecea";
-  ctx.fillRect(0, height - 52, width, 52);
+  // Subtle bottom-right corner logo + watermark
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+  const wmW = ctx.measureText(WATERMARK_TEXT).width;
+  const badgeSize = 24;
+  const badgeX = width - pad - wmW - badgeSize - 10;
+  const badgeY = height - 42;
+  ctx.fillStyle = "#0f5a57";
+  ctx.fillRect(badgeX, badgeY, badgeSize, badgeSize);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("त", badgeX + badgeSize / 2, badgeY + 17);
   ctx.fillStyle = "#47525c";
   ctx.font = "600 15px system-ui, -apple-system, sans-serif";
-  ctx.fillText(`Watermarked by ${WATERMARK_TEXT}`, pad, height - 20);
+  ctx.textAlign = "right";
+  ctx.fillText(WATERMARK_TEXT, width - pad, height - 25);
+  ctx.restore();
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Could not render image export");
