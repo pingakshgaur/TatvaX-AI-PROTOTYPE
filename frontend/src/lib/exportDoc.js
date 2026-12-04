@@ -5,8 +5,7 @@
 import { api } from "./api.js";
 
 export const WATERMARK_BRAND = "TatvaX AI";
-// Update this URL once your Vercel preview is live.
-export const WATERMARK_URL = "https://tatvax-demo.vercel.app";
+export const WATERMARK_URL = "https://tatvax.vercel.app";
 export const WATERMARK_TEXT = `${WATERMARK_BRAND} · ${WATERMARK_URL}`;
 
 const LETTERS = ["A", "B", "C", "D"];

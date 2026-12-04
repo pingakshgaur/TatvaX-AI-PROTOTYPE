@@ -4,7 +4,7 @@
 
 Students ask questions by typing, speaking, or attaching photos in any of **16 Indian languages**, receive step-by-step explanations grounded in their school's own study notes, practise with adaptive assessments and spaced repetition, and track progress with gamification. Teachers and school leaders get **TatvAI as a role-aware staff assistant** (lesson plans, worksheets with answer keys, circulars, report-card remarks, and live school analytics), alongside a Markdown curriculum CMS, assignment tracker, hierarchical Discord-style RBAC, and printable PDF reports.
 
-[Watch the v1 prototype in action](https://youtu.be/hqo_TAZh0ls)
+[Try the Live Portfolio Demo (tatvax.vercel.app)](https://tatvax.vercel.app) · [Watch the v1 prototype in action](https://youtu.be/hqo_TAZh0ls)
 
 | Capability | Summary |
 |---|---|
