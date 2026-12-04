@@ -1,7 +1,7 @@
 // Teacher console, AI settings: choose which AI provider powers TatvaX and manage each one's
 // API key and model. Every provider keeps its own key, so switching back and forth is instant.
 import {
-  CheckCircle2, Copy, Cpu, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, Save, Server, Trash2, XCircle, Zap,
+  CheckCircle2, Copy, Cpu, ExternalLink, Eye, EyeOff, KeyRound, Lock, RefreshCw, Save, Server, Trash2, XCircle, Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -264,7 +264,62 @@ function ProviderPanel({ provider: p, allowed, recommended, onChanged }) {
   );
 }
 
+function DecoyAISettings({ available }) {
+  return (
+    <>
+      <div className={`ai-banner${available ? " on" : ""}`}>
+        <span className="ai-banner-icon"><Lock size={20} /></span>
+        <div>
+          <strong>External AI Provider · Managed Endpoint</strong>
+          <span className="small muted">
+            {available
+              ? "Provider selection and API keys are locked in this public demo."
+              : "Running in offline study-notes mode. Provider settings are locked in this public demo."}
+          </span>
+        </div>
+      </div>
+
+      <div className="ai-decoy-box" aria-disabled="true">
+        <Panel title={<span className="ai-panel-title">Unknown Provider <span className="tag">Managed</span></span>}
+          actions={<span className="tag positive">Active</span>}>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            API credentials are injected securely on the server and never exposed to the browser.
+          </p>
+          <div className="key-card ai-decoy-keycard">
+            <span className="key-icon"><KeyRound size={17} /></span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="kc-meta">Server environment key · managed</div>
+              <code className="ai-blurred-key" aria-hidden="true">sk-env-9f8a7c6b5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a</code>
+            </div>
+            <button className="icon-btn" type="button" disabled tabIndex={-1} aria-label="Show key"><Eye size={16} /></button>
+            <button className="icon-btn" type="button" disabled tabIndex={-1} aria-label="Copy key"><Copy size={16} /></button>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="decoy-ai-key">API Key</label>
+            <input className="input mono ai-blurred-input" id="decoy-ai-key" type="text" readOnly disabled tabIndex={-1}
+              value="••••••••••••••••••••••••••••••••••••••••" />
+            <span className="hint">Configured via deployment environment variables.</span>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="decoy-ai-model">Model</label>
+            <select className="select" id="decoy-ai-model" disabled tabIndex={-1} value="managed">
+              <option value="managed">Managed Cloud Model (Server Configured)</option>
+            </select>
+          </div>
+          <div className="ai-actions">
+            <span />
+            <span className="spacer" />
+            <button className="btn btn-secondary" type="button" disabled tabIndex={-1}><CheckCircle2 size={15} /> Test</button>
+            <button className="btn btn-secondary" type="button" disabled tabIndex={-1}><Save size={15} /> Save</button>
+          </div>
+        </Panel>
+      </div>
+    </>
+  );
+}
+
 export default function AISettings() {
+  const { app } = useApp();
   const [state, setState] = useState(null);
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState("");
@@ -276,11 +331,16 @@ export default function AISettings() {
   }, []);
 
   useEffect(() => {
+    if (app?.ai_locked) {
+      setState({ locked: true, ai: { available: app.ai_enabled, allowed: true }, providers: [], models: [] });
+      return;
+    }
     api("/api/admin/ai").then(apply).catch((err) => setError(err.message));
-  }, [apply]);
+  }, [apply, app?.ai_locked, app?.ai_enabled]);
 
   if (error && !state) return <p className="form-error">{error}</p>;
   if (!state) return <Loading />;
+  if (state.locked) return <DecoyAISettings available={Boolean(state.ai?.available)} />;
   const { ai, providers, models } = state;
   const current = providers.find((p) => p.id === selected) || providers[0];
   const active = providers.find((p) => p.id === state.active);

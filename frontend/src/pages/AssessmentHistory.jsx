@@ -2,6 +2,7 @@ import { ArrowLeft, Clock, Eye, FileDown, Play, Plus, Search, Trash2 } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import ExportMenu from "../components/ExportMenu.jsx";
 import { useCrumbs } from "../components/Shell.jsx";
 import SubjectArt from "../components/SubjectArt.jsx";
 import { CountUp, EmptyState, Loading, PageHeader } from "../components/ui.jsx";
@@ -148,8 +149,7 @@ export function AssessmentHistory() {
                   {q.completed_at
                     ? <button className="btn btn-sm" type="button" onClick={() => retake(q.id)}><Play size={14} /> {t("retake")}</button>
                     : <Link className="btn btn-sm" to={`/assessments?quiz=${q.id}`}><Play size={14} /> Continue</Link>}
-                  <a className="icon-btn bordered" href={`/print/assessment/${q.id}`} target="_blank" rel="noopener"
-                    title="Export PDF" aria-label={`Export ${title(q)} as PDF`}><FileDown size={15} /></a>
+                  <ExportMenu kind="assessment" id={q.id} compact label={`Export ${title(q)}`} className="icon-btn bordered" />
                   {/* Attempts at a teacher's assignment are kept for the teacher. */}
                   {!q.assignment_id && (
                     <button className="icon-btn bordered" type="button" title="Delete" aria-label={`Delete ${title(q)}`}

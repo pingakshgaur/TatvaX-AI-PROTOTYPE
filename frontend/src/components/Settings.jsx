@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import ExportMenu from "./ExportMenu.jsx";
 import { useApp } from "../context/AppContext.jsx";
 import { api } from "../lib/api.js";
 import { AVATAR_COLORS } from "../lib/avatar.js";
@@ -192,8 +193,8 @@ function PrivacySection({ save, onDone, onFeedback }) {
           checked={user.leaderboard} onChange={(on) => save({ leaderboard: on })} />
       )}
       <div className="setting-row">
-        <div><span className="setting-label">Progress report</span><span className="hint">Level, activity and results, as a PDF.</span></div>
-        <a className="btn btn-secondary btn-sm" href="/print/report" target="_blank" rel="noopener"><Download size={14} /> Download</a>
+        <div><span className="setting-label">Progress report</span><span className="hint">Level, activity and results in PDF, Word, Markdown or PNG.</span></div>
+        <ExportMenu kind="report" label="Export" className="btn btn-secondary btn-sm" />
       </div>
       <div className="setting-row">
         <div><span className="setting-label">TatvAI chat history</span><span className="hint">Deletes every chat. Progress and XP stay.</span></div>

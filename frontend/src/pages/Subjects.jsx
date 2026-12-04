@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, ChevronRight, ClipboardCheck, FileDown, MessageSq
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import ExportMenu from "../components/ExportMenu.jsx";
 import { useCrumbs } from "../components/Shell.jsx";
 import SubjectArt from "../components/SubjectArt.jsx";
 import { CountUp } from "../components/ui.jsx";
@@ -80,8 +81,7 @@ function SubjectCard({ subject, stats, index }) {
         <Link className="btn btn-tone" to={`/learn/${subject.slug}`}><MessageSquareText size={15} /> {t("ask_about")}</Link>
         <Link className="btn btn-secondary" to={`/assessments/${subject.slug}`}><ClipboardCheck size={15} /> {t("nav_quiz")}</Link>
         <Link className="btn btn-ghost" to={`/notes/${subject.slug}`}><BookOpen size={15} /> Notes</Link>
-        <a className="icon-btn bordered" href={`/print/notes/${subject.slug}`} target="_blank" rel="noopener"
-          title="Export notes as PDF" aria-label={`Export ${subject.title} notes as PDF`}><FileDown size={15} /></a>
+        <ExportMenu kind="notes" slug={subject.slug} compact label={`Export ${subject.title} notes`} className="icon-btn bordered" />
       </div>
     </article>
   );

@@ -7,10 +7,10 @@ import re
 from flask import Blueprint, Response, current_app, request, stream_with_context
 
 from . import gamification, knowledge, languages, roles, speech
-from .db import SCHOOL_TZ, connect, get_db, now_iso, today
+from .db import SCHOOL_TZ, active_database_path, connect, get_db, now_iso, today
 from .knowledge import library_index
 from .quiz import QuizError, subject_scores
-from .security import error, limiter
+from .security import client_ip, error, limiter
 from .translation import TranslationError
 from .users import current_user, public_user
 
@@ -32,12 +32,14 @@ def bootstrap():
     db = get_db()
     ai = services().ai
     helpdesk = knowledge.list_documents(db, "helpdesk")
+    ai_locked = bool(current_app.config.get("DEMO_LOCK_AI"))
     return {
         "app": {
             "version": current_app.config["VERSION"],
             "ai_enabled": ai.available,
-            "ai_provider": ai.status()["provider"],
-            "ai_model": ai.model if ai.available else None,
+            "ai_locked": ai_locked,
+            "ai_provider": "managed" if ai_locked else ai.status()["provider"],
+            "ai_model": ("managed" if ai.available else None) if ai_locked else (ai.model if ai.available else None),
             "languages": languages.as_list(),
             "subjects": knowledge.list_documents(db, "subject"),
             "helpdesk": helpdesk[0] if helpdesk else None,
@@ -48,6 +50,7 @@ def bootstrap():
             # What someone with only the base role may do (before they have a profile).
             "base_permissions": sorted(roles.access(db, None)["permissions"]),
             "demo": bool(current_app.config.get("DEMO_MODE")),
+            "lan_mode": bool(current_app.config.get("LAN_MODE")),
             # Voice input for browsers without their own speech recognition (see /api/stt).
             "server_speech": bool(current_app.config.get("WEB_SPEECH") and current_app.config.get("GOOGLE_SPEECH_KEY")),
             # Started with --lan: the same address also answers on https, which phones need for voice.
@@ -63,12 +66,21 @@ _IMAGE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$"
 MAX_IMAGE_CHARS = 1_500_000  # base64 characters, about 1.1 MB
 
 
+def _ip_ai_rate_limited():
+    limit = int(current_app.config.get("IP_CHAT_RATE_LIMIT") or 0)
+    if limit > 0 and not limiter.allow(f"ip_ai:{client_ip()}", limit, 60.0):
+        return error(f"Rate limit reached: at most {limit} AI requests per minute per IP address. Please wait a minute.", 429)
+    return None
+
+
 @bp.post("/chat")
 def chat():
     data = request.get_json(silent=True) or {}
     message = str(data.get("message", "")).strip()
     image = None
     if data.get("image"):
+        if current_app.config.get("DEMO_MODE"):
+            return error("Photo questions are disabled in this demo.", 403)
         match = _IMAGE.match(str(data["image"]))
         if not match:
             return error("Photos must be JPEG, PNG or WebP images")
@@ -90,11 +102,13 @@ def chat():
     blocked = roles.learning_allowed(get_db(), user, "ask_tutor") or (image and roles.learning_allowed(get_db(), user, "photo_questions"))
     if blocked:
         return error(blocked, 403)
+    if blocked := _ip_ai_rate_limited():
+        return blocked
     if not limiter.allow(f"chat:{user['id']}", current_app.config["CHAT_RATE_LIMIT"]):
         return error("You're asking very fast! Take a breath and try again in a minute.", 429)
 
     # The answer keeps streaming after this view returns, so it gets its own connection.
-    conn = connect(current_app.config["DATABASE"])
+    conn = connect(active_database_path())
     events = services().tutor.answer(conn, user, message, mode, data.get("subject"), language, conversation_id, image)
     try:
         first = next(events)  # validation errors surface here, before streaming starts
@@ -212,6 +226,8 @@ def create_quiz():
     user = current_user(create=True)
     if blocked := _quiz_blocked(user):
         return blocked
+    if services().ai.available and (limited := _ip_ai_rate_limited()):
+        return limited
     if _quiz_rate_limited(user):
         return error("That's a lot of quizzes! Please wait a minute before starting another.", 429)
     subjects = data.get("subjects")
@@ -280,6 +296,8 @@ def retry_quiz(quiz_id: int):
         return error("Quiz not found", 404)
     if blocked := _quiz_blocked(user):
         return blocked
+    if services().ai.available and (limited := _ip_ai_rate_limited()):
+        return limited
     if _quiz_rate_limited(user):
         return error("That's a lot of quizzes! Please wait a minute before starting another.", 429)
     try:
@@ -314,6 +332,8 @@ def retake_quiz(quiz_id: int):
         return error("Quiz not found", 404)
     if blocked := _quiz_blocked(user):
         return blocked
+    if services().ai.available and (limited := _ip_ai_rate_limited()):
+        return limited
     if _quiz_rate_limited(user):
         return error("That's a lot of quizzes! Please wait a minute before starting another.", 429)
     try:
@@ -461,6 +481,8 @@ def translate():
     user = current_user(create=True)
     if blocked := roles.learning_allowed(get_db(), user, "use_translator"):
         return error(blocked, 403)
+    if services().ai.available and (limited := _ip_ai_rate_limited()):
+        return limited
     if not limiter.allow(f"translate:{user['id']}", 20):
         return error("Too many translations. Please wait a minute.", 429)
     source = data.get("source", "auto")

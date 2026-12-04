@@ -8,7 +8,7 @@ const STRINGS = {
   en: {
     group_learn: "Learn", group_practice: "Practice", group_account: "You", group_admin: "Administration",
     nav_overview: "Overview", nav_subjects: "Subjects", nav_helpdesk: "TatvAI", nav_quiz: "Assessments",
-    nav_library: "Study notes", nav_translate: "Translator", nav_progress: "Progress", nav_teacher: "Teacher console",
+    nav_library: "Study notes", nav_translate: "Translator", nav_progress: "Progress", nav_teacher: "Admin Console",
     hero_eyebrow: "Multilingual learning platform",
     hero_title: "Learn anything, in your language",
     hero_sub: "Ask questions, take assessments and track your progress in 16 Indian languages, by typing or speaking.",
@@ -58,7 +58,7 @@ const STRINGS = {
     offline: "You're offline. Study notes you've already opened are still available.",
     xp_gained: "+{n} XP", badge_earned: "Achievement unlocked", level_up: "Level {level} reached",
     error_generic: "Something went wrong. Please try again.",
-    teacher_title: "Teacher console", overview: "Overview", students: "Students", content: "Content", ai_settings: "AI settings", roles: "Roles",
+    teacher_title: "Admin Console", overview: "Overview", students: "Students", content: "Content", ai_settings: "AI settings", roles: "Roles",
     ai_online: "AI Companion online", ai_offline: "Notes mode",
   },
 

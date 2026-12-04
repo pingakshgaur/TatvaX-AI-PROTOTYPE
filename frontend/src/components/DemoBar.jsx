@@ -73,9 +73,7 @@ export default function DemoBar() {
           <ol>
             {active.tour.map(([label, path]) => (
               <li key={path + label}>
-                {path.startsWith("/print/")
-                  ? <a href={path} target="_blank" rel="noopener">{label}</a>
-                  : <Link to={path}>{label}</Link>}
+                <Link to={path.startsWith("/print/") ? "/progress" : path}>{label}</Link>
               </li>
             ))}
           </ol>

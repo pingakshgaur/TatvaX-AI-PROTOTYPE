@@ -274,7 +274,16 @@ class AIService:
                 self.configure_provider(pid, settings.get(f"api_key:{pid}"), settings.get(f"ai_model:{pid}"),
                                         settings.get(f"base_url:{pid}"))
         active = settings.get("ai_provider")
-        self.active = active if active in PROVIDERS else "nvidia"
+        if active in PROVIDERS:
+            self.active = active
+        else:
+            env_provider = os.environ.get("TATVAX_AI_PROVIDER", "").strip().lower()
+            if env_provider in PROVIDERS:
+                self.active = env_provider
+            elif self.env_keys.get("nvidia"):
+                self.active = "nvidia"
+            else:
+                self.active = next((pid for pid in PROVIDERS if self.env_keys.get(pid)), "nvidia")
         self._signature = settings_signature(settings)
 
     def sync(self, settings: dict) -> bool:

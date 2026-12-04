@@ -1,10 +1,15 @@
 """SQLite storage. One connection per request, WAL mode so streaming answers don't block readers."""
 
+import hashlib
 import os
+import shutil
 import sqlite3
+import threading
+import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from flask import current_app, g
+from flask import current_app, g, has_request_context, session
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -247,9 +252,82 @@ def connect(path: str) -> sqlite3.Connection:
     return conn
 
 
+_SANDBOX_LOCK = threading.Lock()
+_LAST_SWEEP = 0.0
+_MAX_SANDBOXES = 50
+
+
+def _sweep_sandboxes(root: Path, ttl: int, now: float) -> None:
+    """Silently remove inactive IP demo sandboxes older than ttl seconds to save cloud space."""
+    global _LAST_SWEEP
+    if now - _LAST_SWEEP < 30:
+        return
+    _LAST_SWEEP = now
+    if not root.exists():
+        return
+    entries: list[tuple[float, Path]] = []
+    for child in root.iterdir():
+        if not child.is_dir():
+            continue
+        marker = child / ".last_seen"
+        try:
+            seen = marker.stat().st_mtime if marker.exists() else child.stat().st_mtime
+        except OSError:
+            continue
+        if now - seen > ttl:
+            shutil.rmtree(child, ignore_errors=True)
+        else:
+            entries.append((seen, child))
+    # Cap concurrent sandboxes so serverless /tmp never fills up.
+    if len(entries) > _MAX_SANDBOXES:
+        entries.sort(key=lambda item: item[0])
+        for _seen, child in entries[: len(entries) - _MAX_SANDBOXES]:
+            shutil.rmtree(child, ignore_errors=True)
+
+
+def _resolve_ip_sandbox() -> str:
+    """Return a per-IP SQLite copy of the demo template, silently resetting it after TTL inactivity."""
+    from .security import client_ip
+
+    template = Path(current_app.config["DATABASE"])
+    root = Path(current_app.config["INSTANCE_DIR"]) / "sandboxes"
+    ttl = max(1, int(current_app.config.get("DEMO_IP_TTL_SECONDS", 300)))
+    key = hashlib.sha256(client_ip().encode("utf-8")).hexdigest()[:16]
+    box = root / f"ip_{key}"
+    db_path = box / "tatvax.db"
+    marker = box / ".last_seen"
+    now = time.time()
+
+    with _SANDBOX_LOCK:
+        _sweep_sandboxes(root, ttl, now)
+        expired = True
+        if db_path.exists():
+            try:
+                seen = marker.stat().st_mtime if marker.exists() else db_path.stat().st_mtime
+                expired = (now - seen) > ttl
+            except OSError:
+                expired = True
+        if expired:
+            shutil.rmtree(box, ignore_errors=True)
+            box.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(template, db_path)
+            session.clear()
+        marker.touch()
+    return str(db_path)
+
+
+def active_database_path() -> str:
+    """Path to the SQLite database for the current request (per-IP sandbox in isolated demo mode)."""
+    if not has_request_context() or not current_app.config.get("DEMO_ISOLATE_IP"):
+        return current_app.config["DATABASE"]
+    if "db_path" not in g:
+        g.db_path = _resolve_ip_sandbox()
+    return g.db_path
+
+
 def get_db() -> sqlite3.Connection:
     if "db" not in g:
-        g.db = connect(current_app.config["DATABASE"])
+        g.db = connect(active_database_path())
     return g.db
 
 

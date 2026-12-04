@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { Ring } from "../components/Charts.jsx";
+import ExportMenu from "../components/ExportMenu.jsx";
 import { useCrumbs } from "../components/Shell.jsx";
 import SubjectArt from "../components/SubjectArt.jsx";
 import { Dialog, InlineMarkdown, Loading, Markdown, Meter, PageHeader, Panel } from "../components/ui.jsx";
@@ -461,7 +462,7 @@ export function Results({ quiz, outcome, onRestart, onRetry, review: reviewing =
               {wrong.length > 0 && <button className="btn" type="button" onClick={retry} disabled={retrying}><RotateCcw size={15} /> Retry my mistakes</button>}
               {wrong.length > 0 && <Link className="btn btn-secondary" to={explainLink}><MessageSquareText size={15} /> {t("explain_mistakes")}</Link>}
               <button className={`btn ${wrong.length ? "btn-ghost" : ""}`} type="button" onClick={onRestart}><Play size={15} /> {reviewing ? "Retake this assessment" : t("try_again")}</button>
-              <a className="btn btn-ghost" href={`/print/assessment/${quiz.id}`} target="_blank" rel="noopener"><FileDown size={15} /> {t("export_pdf")}</a>
+              <ExportMenu kind="assessment" id={quiz.id} label="Export" className="btn btn-ghost" />
               <Link className="btn btn-ghost" to="/assessments/history"><History size={15} /> History</Link>
               {quiz.id && (
                 <button className="btn btn-ghost" type="button" onClick={() => addTodo(notify, navigate, {

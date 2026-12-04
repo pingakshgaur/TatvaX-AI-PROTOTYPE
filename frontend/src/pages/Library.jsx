@@ -2,6 +2,7 @@ import { CheckCircle2, ChevronRight, ClipboardCheck, FileDown, Lightbulb, ListPl
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
+import ExportMenu from "../components/ExportMenu.jsx";
 import { useCrumbs } from "../components/Shell.jsx";
 import SubjectArt from "../components/SubjectArt.jsx";
 import { EmptyState, Loading, Markdown, Meter, PageHeader, Panel } from "../components/ui.jsx";
@@ -271,7 +272,7 @@ export function LibraryDocument() {
         actions={<>
           <Link className="btn" to={companionLink}><MessageSquareText size={15} /> {t("ask_about")}</Link>
           {doc.kind === "subject" && <Link className="btn btn-secondary" to={`/assessments/${doc.slug}`}><ClipboardCheck size={15} /> {t("nav_quiz")}</Link>}
-          <a className="btn btn-ghost" href={`/print/notes/${doc.slug}`} target="_blank" rel="noopener"><FileDown size={15} /> {t("export_pdf")}</a>
+          <ExportMenu kind="notes" slug={doc.slug} label="Export" className="btn btn-ghost" />
           {canShare && (
             <button className="btn btn-ghost" type="button" onClick={() => share({ title: doc.title, text: `${doc.title} — study notes on TatvaX`, url: `/notes/${doc.slug}` })}>
               <Share2 size={15} /> Share

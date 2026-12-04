@@ -648,35 +648,17 @@ export default function Chat({ mode }) {
           {!can(app, user, "ask_tutor") ? (
             <p className="notice-line" role="status">Your role doesn't include asking the AI Companion. Ask your teacher if you need it.</p>
           ) : (
-          <form className="composer-box" onSubmit={(e) => { e.preventDefault(); if (busy) controllerRef.current?.abort(); else send(input, photo?.dataUrl); }}>
-            {photo && (
-              <div className="photo-preview">
-                <img src={photo.dataUrl} alt="Photo to send" />
-                <span className="small">{app.ai_enabled ? "Your AI Companion will look at this photo." : "Photos need the AI Companion's AI provider, which is off right now."}</span>
-                <button className="icon-btn" type="button" aria-label="Remove photo" onClick={() => setPhoto(null)}><X size={14} /></button>
-              </div>
-            )}
+          <form className="composer-box" onSubmit={(e) => { e.preventDefault(); if (busy) controllerRef.current?.abort(); else send(input); }}>
             <label className="sr-only" htmlFor="composer-input">{persona ? t("staff_placeholder") : t("ask_placeholder")}</label>
             <textarea id="composer-input" ref={textareaRef} rows={1} dir="auto" maxLength={2000}
               placeholder={listening ? t("listening") : persona ? t("staff_placeholder") : t("ask_placeholder")} value={input}
               onChange={(e) => setInput(e.target.value)}
-              onPaste={(e) => {
-                const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith("image/"));
-                if (file) { e.preventDefault(); attachPhoto(file); }
-              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input, photo?.dataUrl); }
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); }
               }} />
             <div className="composer-tools">
               <button className={`icon-btn bordered mic${listening ? " listening" : ""}`} type="button" onClick={toggleMic}
                 aria-label={t("voice_input")} title={t("voice_input")} aria-pressed={listening}><Mic size={16} /></button>
-              {can(app, user, "photo_questions") && (
-                <label className="icon-btn bordered photo-btn" title="Ask about a photo, for example a textbook problem">
-                  <ImagePlus size={16} />
-                  <span className="sr-only">Add a photo</span>
-                  <input type="file" accept="image/*" hidden onChange={(e) => { attachPhoto(e.target.files?.[0]); e.target.value = ""; }} />
-                </label>
-              )}
               {input && (
                 <>
                   <button className="icon-btn bordered" type="button" onClick={copyDraft} aria-label="Copy what you typed" title={t("copy")}>
@@ -688,7 +670,7 @@ export default function Chat({ mode }) {
               )}
               <span className="spacer" />
               <span className="hint">{input.length > 1500 ? `${input.length} / 2000` : t("enter_to_send")}</span>
-              <button className="btn btn-sm" type="submit" disabled={!busy && !input.trim() && !photo} aria-label={busy ? t("stop") : t("send")}>
+              <button className="btn btn-sm" type="submit" disabled={!busy && !input.trim()} aria-label={busy ? t("stop") : t("send")}>
                 {busy ? <><Square size={13} /> {t("stop")}</> : <><ArrowUp size={15} /> {t("send")}</>}
               </button>
             </div>

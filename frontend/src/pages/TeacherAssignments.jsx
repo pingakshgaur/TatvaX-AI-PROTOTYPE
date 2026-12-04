@@ -2,6 +2,7 @@
 import { Archive, ArchiveRestore, BookOpen, ClipboardCheck, FileDown, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import ExportMenu from "../components/ExportMenu.jsx";
 import SubjectArt from "../components/SubjectArt.jsx";
 import { Dialog, EmptyState, InlineMarkdown, Loading, Panel } from "../components/ui.jsx";
 import { useApp } from "../context/AppContext.jsx";
@@ -123,7 +124,7 @@ function Progress({ id, onClose }) {
                 </td>
               )}
               <td className="small muted">{s.completed_at ? timeAgo(s.completed_at) : "—"}</td>
-              <td><a className="icon-btn" href={`/print/student/${s.id}`} target="_blank" rel="noopener" title="Progress report" aria-label={`Progress report for ${s.name}`}><FileDown size={14} /></a></td>
+              <td><ExportMenu kind="student-report" id={s.id} compact label={`Export progress report for ${s.name}`} className="icon-btn" /></td>
             </tr>
           ))}
           {students.length === 0 && <tr><td colSpan={6} className="muted">No registered students in this class yet.</td></tr>}

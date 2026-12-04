@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { BarList, ColumnChart } from "../components/Charts.jsx";
+import ExportMenu from "../components/ExportMenu.jsx";
 import { useCrumbs, useShell } from "../components/Shell.jsx";
 import { Dialog, EmptyState, Loading, Markdown, PageHeader, Panel } from "../components/ui.jsx";
 import { useApp } from "../context/AppContext.jsx";
@@ -104,8 +105,7 @@ function Students() {
               <td className="num">{formatNumber(s.quizzes)}</td>
               <td className="num">{s.quiz_average != null ? `${s.quiz_average}%` : "—"}</td>
               <td className="small muted">{s.last_active ? timeAgo(`${s.last_active}T12:00:00Z`) : "—"}</td>
-              <td><a className="btn btn-ghost btn-sm" href={`/print/student/${s.id}`} target="_blank" rel="noopener"
-                title="Progress report as a PDF, for parents or records"><FileDown size={14} /> Report</a></td>
+              <td><ExportMenu kind="student-report" id={s.id} label="Export" className="btn btn-ghost btn-sm" /></td>
             </tr>
           ))}</tbody>
         </table>
@@ -288,7 +288,7 @@ export default function TeacherConsole() {
     const signedIn = user && !user.is_guest;
     return (
       <Panel>
-        <EmptyState icon={Lock} title={signedIn ? "Your role doesn't include the teacher console" : "Teacher access required"}
+        <EmptyState icon={Lock} title={signedIn ? "Your role doesn't include the Admin Console" : "Admin access required"}
           action={!signedIn && <button className="btn" type="button" onClick={() => openAccount("login")}>{t("sign_in")}</button>}>
           {signedIn
             ? "Ask someone with a higher role, such as an Admin or the Owner, to give you a role with the access you need."

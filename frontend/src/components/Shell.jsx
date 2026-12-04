@@ -92,10 +92,12 @@ function Sidebar({ open, counts, onNavigate, onPhone, onFeedback }) {
           </div>
         )}
       </nav>
-      <button type="button" className="nav-link sidebar-phone" style={{ "--nav-color": "var(--c-leaf)" }} onClick={() => { onNavigate(); onPhone(); }}>
-        <Smartphone size={17} strokeWidth={1.75} aria-hidden="true" />
-        <span>{t("on_your_phone")}</span>
-      </button>
+      {app.lan_mode && !app.demo && (
+        <button type="button" className="nav-link sidebar-phone" style={{ "--nav-color": "var(--c-leaf)" }} onClick={() => { onNavigate(); onPhone(); }}>
+          <Smartphone size={17} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("on_your_phone")}</span>
+        </button>
+      )}
       <button type="button" className="nav-link sidebar-phone" style={{ "--nav-color": "var(--c-coral)" }} onClick={() => { onNavigate(); onFeedback(); }}>
         <MessageSquareText size={17} strokeWidth={1.75} aria-hidden="true" />
         <span>{t("feedback")}</span>
@@ -199,7 +201,7 @@ export default function Shell() {
             </nav>
             <div className="topbar-actions">
               <span className={`status-indicator${app.ai_enabled && online ? " online" : ""}`}
-                title={app.ai_enabled ? `Model: ${app.ai_model}` : "Answers come from the study notes"}>
+                title={app.ai_enabled ? (app.ai_locked ? "AI Companion online" : `Model: ${app.ai_model}`) : "Answers come from the study notes"}>
                 <span className="dot" aria-hidden="true" />
                 <span className="label">{app.ai_enabled ? t("ai_online") : t("ai_offline")}</span>
               </span>
@@ -218,7 +220,7 @@ export default function Shell() {
       {isPhone && <MobileNav counts={counts} menuOpen={menuOpen} onMore={() => setMenuOpen((open) => !open)} />}
       <AccountDialog open={dialog?.name === "account"} initialTab={dialog?.tab} onClose={closeDialog} onFeedback={openFeedback} />
       <FeedbackDialog open={dialog?.name === "feedback"} onClose={closeDialog} />
-      <PhoneDialog open={dialog?.name === "phone"} onClose={closeDialog} />
+      {app.lan_mode && !app.demo && <PhoneDialog open={dialog?.name === "phone"} onClose={closeDialog} />}
       <Toasts />
       <Celebration />
     </ShellContext.Provider>

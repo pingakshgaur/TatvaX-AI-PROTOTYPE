@@ -77,6 +77,9 @@ def build_config(overrides: dict | None = None) -> dict:
         # In a public online demo (such as a Vercel portfolio preview), keep AI provider settings
         # read-only so visitors switching to Principal can inspect the tab without altering endpoints.
         "DEMO_LOCK_AI": bool(_env_bool("TATVAX_DEMO_LOCK_AI", on_vercel and demo_mode)),
+        # Isolate each visitor IP in its own copy of the demo DB and silently reset/purge after TTL.
+        "DEMO_ISOLATE_IP": bool(_env_bool("TATVAX_DEMO_ISOLATE_IP", on_vercel and demo_mode)),
+        "DEMO_IP_TTL_SECONDS": int(os.environ.get("TATVAX_DEMO_IP_TTL", "300")),
         # Trust X-Forwarded-For / X-Forwarded-Proto from a reverse proxy (auto-enabled on Vercel).
         "BEHIND_PROXY": bool(_env_bool("TATVAX_BEHIND_PROXY", on_vercel)),
         # Set by `python run.py --lan`: phones on the same Wi-Fi can open TatvaX, and the app shows
@@ -86,6 +89,8 @@ def build_config(overrides: dict | None = None) -> dict:
         "LAN_HTTPS": bool(_env_bool("TATVAX_HTTPS", False)),
         "LAN_PORT": int(os.environ.get("PORT", os.environ.get("TATVAX_PORT", "5000"))),
         "CHAT_RATE_LIMIT": int(os.environ.get("TATVAX_CHAT_RATE_LIMIT", "20")),  # messages per minute per user
+        # Optional per-IP AI request cap per minute (defaults to 10 on Vercel to protect API keys).
+        "IP_CHAT_RATE_LIMIT": int(os.environ.get("TATVAX_IP_CHAT_RATE_LIMIT", "10" if on_vercel else "0")),
         "MAX_MESSAGE_CHARS": 2000,
         "MAX_CONTENT_LENGTH": 2 * 1024 * 1024,
         "SESSION_COOKIE_HTTPONLY": True,

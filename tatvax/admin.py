@@ -258,6 +258,15 @@ def _ai_locked():
 @bp.get("/ai")
 @require_permission("manage_ai")
 def ai_settings():
+    if current_app.config.get("DEMO_LOCK_AI"):
+        ai = _ai()
+        return {
+            "locked": True,
+            "ai": {"available": ai.available, "allowed": ai.allowed},
+            "active": "managed",
+            "providers": [],
+            "models": [],
+        }
     return _ai_settings_response()
 
 

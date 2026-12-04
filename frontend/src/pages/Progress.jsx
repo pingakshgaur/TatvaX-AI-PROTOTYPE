@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { BarList, ColumnChart, Ring } from "../components/Charts.jsx";
+import ExportMenu from "../components/ExportMenu.jsx";
 import { useCrumbs, useShell } from "../components/Shell.jsx";
 import { CountUp, EmptyState, Loading, PageHeader, Panel } from "../components/ui.jsx";
 import { useApp } from "../context/AppContext.jsx";
@@ -55,7 +56,7 @@ export default function Progress() {
     <>
       <PageHeader eyebrow={t("group_account")} title={t("progress_title")}
         actions={<>
-          <a className="btn btn-secondary" href="/print/report" target="_blank" rel="noopener"><FileDown size={15} /> Progress report (PDF)</a>
+          <ExportMenu kind="report" label="Export report" className="btn btn-secondary" />
           {user?.is_guest && <button className="btn" type="button" onClick={() => openAccount("register")}>{t("create_account")}</button>}
         </>} />
       {user?.is_guest && (

@@ -30,7 +30,7 @@ export function AvatarRing({ progress = 0, initial, color }) {
 }
 
 export default function ProfileMenu({ onAccount, onPhone, onFeedback }) {
-  const { user, signOut, notify, t, progressVersion } = useApp();
+  const { app, user, signOut, notify, t, progressVersion } = useApp();
   const [open, setOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [todos, setTodos] = useState(null);
@@ -190,10 +190,12 @@ export default function ProfileMenu({ onAccount, onPhone, onFeedback }) {
               <span className="mi-icon" style={{ background: "var(--c-saffron)" }}><BarChart3 size={16} /></span> {t("my_progress")}
               <span className="mi-meta">Badges, leaderboard</span>
             </Link>
-            <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onPhone(); }}>
-              <span className="mi-icon" style={{ background: "var(--c-leaf)" }}><Smartphone size={16} /></span> {t("on_your_phone")}
-              <span className="mi-meta">Install, QR code</span>
-            </button>
+            {app.lan_mode && !app.demo && (
+              <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onPhone(); }}>
+                <span className="mi-icon" style={{ background: "var(--c-leaf)" }}><Smartphone size={16} /></span> {t("on_your_phone")}
+                <span className="mi-meta">Install, QR code</span>
+              </button>
+            )}
             <button type="button" className="menu-item" role="menuitem" onClick={() => { close(); onFeedback(); }}>
               <span className="mi-icon" style={{ background: "var(--c-coral)" }}><MessageSquareText size={16} /></span> {t("feedback")}
               <span className="mi-meta">Tell us what to improve</span>
