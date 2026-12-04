@@ -1,203 +1,385 @@
 # TatvaX v2.8
 
-**A multilingual learning platform for Indian schools, with TatvAI: an AI Companion for students, teachers and principals.**
+**A multilingual, offline-resilient AI learning platform and school companion for Indian schools — powered by TatvAI for students, teachers, and principals.**
 
-Students ask questions by typing or speaking in any of 16 Indian languages, get step-by-step explanations grounded in their school's own study notes, practise with assessments, and track their progress. Teachers and principals get TatvAI as a staff assistant (lesson plans, worksheets, report remarks, messages to parents and the school's own results), plus class analytics and an editor for the notes TatvAI answers from.
+Students ask questions by typing, speaking, or attaching photos in any of **16 Indian languages**, receive step-by-step explanations grounded in their school's own study notes, practise with adaptive assessments and spaced repetition, and track progress with gamification. Teachers and school leaders get **TatvAI as a role-aware staff assistant** (lesson plans, worksheets with answer keys, circulars, report-card remarks, and live school analytics), alongside a Markdown curriculum CMS, assignment tracker, hierarchical Discord-style RBAC, and printable PDF reports.
 
 [Watch the v1 prototype in action](https://youtu.be/hqo_TAZh0ls)
 
+| Capability | Summary |
+|---|---|
+| **Languages** | 16 Indian languages (LTR + Urdu RTL), script detection, 14-language Roman transliteration |
+| **AI Providers** | 12 built-in providers (NVIDIA default, Gemini, Groq, OpenRouter, OpenAI, Claude, Mistral, DeepSeek, Together, xAI, Ollama, Custom) + full offline Notes Mode |
+| **Access Control** | Hierarchical Discord-style RBAC (`Owner > Admin > Teacher > ... > Student`) with 12 granular permissions |
+| **Mobile & LAN** | Phone-first PWA with bottom tab bar, swipe gestures, haptics, wake lock, QR code onboarding, and single-port HTTP + HTTPS LAN server |
+| **Backend & Storage** | Python 3.10+ / Flask 3.1, SQLite (WAL mode, 18 core tables), BM25 Indic-safe search, NDJSON streaming |
+| **Frontend** | React 18, React Router 7, Vite 6, custom zero-framework design system (5 themes), KaTeX math, self-hosted fonts |
+| **Quality Assurance** | 184 automated `pytest` tests across 13 suites, GitHub Actions CI (Python 3.11 & 3.13 + Node 20 build) |
+
 ---
 
-## What's new in version 2.8
+## Table of Contents
 
-**TatvAI is now your AI Companion, and it knows who it's talking to.** The "AI tutor" is now called the **AI Companion** everywhere (all 16 languages, the terminal, the teacher console and the reports).
+- [System Architecture](#system-architecture)
+- [Core Features in Depth](#core-features-in-depth)
+  - [TatvAI: Role-Aware AI Companion](#tatvai-role-aware-ai-companion)
+  - [Multilingual Engine (16 Indian Languages)](#multilingual-engine-16-indian-languages)
+  - [Voice Input & Read-Aloud](#voice-input--read-aloud)
+  - [Assessments & Evaluation](#assessments--evaluation)
+  - [Spaced Repetition Review Deck](#spaced-repetition-review-deck)
+  - [Study Notes & Content Library](#study-notes--content-library)
+  - [Gamification & Motivation](#gamification--motivation)
+  - [Assignments, To-Do Planner & PDF Exports](#assignments-to-do-planner--pdf-exports)
+  - [Hierarchical Roles & Permissions (RBAC)](#hierarchical-roles--permissions-rbac)
+  - [Phone-First Mobile UX, LAN Mode & PWA](#phone-first-mobile-ux-lan-mode--pwa)
+- [AI Providers & Configuration](#ai-providers--configuration)
+- [Quick Start](#quick-start)
+  - [Demo School (For Presentations)](#demo-school-for-presentations)
+  - [Use TatvaX on Your Phone (LAN Mode)](#use-tatvax-on-your-phone-lan-mode)
+  - [Development Mode](#development-mode)
+- [Environment Variables Reference](#environment-variables-reference)
+- [Database Schema & Storage](#database-schema--storage)
+- [Project Structure & Backend Modules](#project-structure--backend-modules)
+- [Complete API Reference](#complete-api-reference)
+- [Frontend Architecture & Design System](#frontend-architecture--design-system)
+- [Security & Privacy Model](#security--privacy-model)
+- [Testing & CI/CD](#testing--cicd)
+- [Production Deployment](#production-deployment)
+- [Version History (v1 to v2.8)](#version-history-v1-to-v28)
+- [Known Limitations](#known-limitations)
+- [License](#license)
 
-- **Students** keep the patient, step-by-step study help they had, in TatvAI and in every subject.
-- **Teachers and principals** get a staff assistant instead of study questions. It plans lessons, writes worksheets, class tests and question papers with answer keys, drafts circulars, notices and messages to parents, writes report-card remarks, plans staff meetings and helps with everyday school administration. Principals (Owner and Admin) also get help with school-wide reviews, planning, admissions, budgets and compliance.
-- **It reads the school's own numbers**, only as far as the person's roles allow: class and subject averages, students who need attention, who hasn't finished an assignment, and recent feedback.
-- **It works without an AI key too.** The common staff requests are answered straight from the school's data, the study notes and the question bank. Try: *How are my students doing this week?*, *Which students need extra help?*, *Who hasn't finished the latest assignment?*, *Write report card remarks for Aarav*, *Make a lesson plan on fractions for Class 6*, *Create a 10-question worksheet on science with answers*, *Draft a circular to parents about the annual day*.
-- Staff get their own welcome, starter prompts and follow-up suggestions, and their questions earn no XP or badges and stay out of the class analytics.
-- A student asking TatvAI a study question without an AI key now gets the answer from the subject notes.
+---
 
-**TatvaX on your phone.**
+## System Architecture
 
-Start it on your laptop and use it from any phone or tablet on the same Wi-Fi.
+TatvaX is a self-contained web application where a **Flask 3.1** backend serves both a JSON/NDJSON API under `/api/*` and the pre-built **React 18 + Vite 6** single-page application from `frontend/dist/`. All persistent state lives in a single **SQLite** database running in Write-Ahead Logging (WAL) mode, enabling concurrent readers while AI answers stream.
 
-```bash
-python run.py --lan            # phones on the same Wi-Fi can open it, voice input included
-python run.py --demo --lan     # the demo school, on phones
+```mermaid
+flowchart TB
+    subgraph Clients["Clients (Desktop / Phone / Installed PWA)"]
+        Browser["React 18 SPA + Service Worker (sw.js)"]
+        Voice["Web Speech API / 16 kHz PCM Recorder"]
+        Photo["Canvas Photo Downscaler (JPEG <= 1.1 MB)"]
+    end
+
+    subgraph Server["TatvaX Server (run.py / Gunicorn gthread)"]
+        Dual["Dual HTTP/HTTPS Listener (--lan) or WSGI"]
+        Flask["Flask App Factory (tatvax/__init__.py)"]
+        Guards["Security Hooks: JSON CSRF, Rate Limiter, AI Settings Sync, CSP"]
+        BP["11 Blueprints (/api/*, /api/admin/*, /api/demo/*, /api/network/*)"]
+        SPA["Static & SPA Fallback (frontend/dist)"]
+    end
+
+    subgraph Core["Core Engines (tatvax/)"]
+        Tutor["Tutor & Staff Companion (tutor.py, staff.py, memory.py, followups.py)"]
+        AI["AIService (12 Providers + Vision + ThinkFilter)"]
+        BM25["LibraryIndex (Unicode/Indic BM25 Search)"]
+        Quiz["QuizMaster (AI Parallel Batch / Offline Bank)"]
+        Trans["Translator (AI -> Google gtx -> MyMemory)"]
+        Speech["Speech (gTTS + Google Chromium STT)"]
+        RBAC["Discord-Style RBAC (roles.py)"]
+        Gamify["Gamification & Leitner Review (gamification.py, review.py)"]
+    end
+
+    subgraph Storage["Persistence & Content"]
+        DB[("SQLite WAL (instance/tatvax.db)")]
+        Content["Bundled Markdown Notes & JSON Quiz Banks (content/)"]
+        Certs["Self-Signed LAN TLS Certs (instance/certs/)"]
+    end
+
+    Browser -->|HTTP/HTTPS JSON & NDJSON| Dual
+    Voice -->|Base64 PCM -> /api/stt| Dual
+    Photo -->|Base64 JPEG -> /api/chat| Dual
+    Dual --> Flask --> Guards --> BP
+    Flask --> SPA
+    BP --> Tutor & Quiz & Trans & Speech & RBAC & Gamify
+    Tutor --> AI & BM25 & Trans
+    Quiz --> AI & Trans
+    Core --> DB
+    Content -->|Seeded on boot| DB
+    Dual -.-> Certs
 ```
 
-The terminal prints the address (for example `https://192.168.0.141:5000`) and a **QR code** to scan with the phone's camera. The same port answers on http and https, so voice input works on phones without any extra flag. The same QR code is in the app under **profile menu > On your phone**, and in the sidebar. See [Use it on your phone](#use-it-on-your-phone).
+### Key Architectural Decisions
 
-**A phone-first interface**
-- A **bottom tab bar** within reach of your thumb (Overview, Subjects, TatvAI, Assessments, More), with counts for review cards, assignments and to-dos. **More** opens the full menu.
-- **Gestures**: swipe in from the left edge to open the menu and swipe left to close it; in an exam, swipe left or right to move between questions.
-- **Keyboard-aware chat**: while you type, the tab bar steps aside and the composer stays above the keyboard (Android and iPhone).
-- **Bottom-sheet dialogs**, thumb-sized buttons and chips, no zoom-in on text boxes (iPhone), and room for notches and the home indicator.
-- **Vibration feedback** on Android: a tap for each choice, a pattern for right and wrong answers, a warning 30 seconds before a timed assessment ends, and a buzz for achievements. Turn it off in Settings.
-- **The screen stays on** during an assessment.
-- **Voice input on phones, in every browser.** Chrome uses its own speech recognition; in Brave and Firefox (which have none that works), or when the browser's speech service doesn't answer, the phone records the question and the laptop turns it into text.
-- **Install as an app** (over https): full screen from the home screen, with shortcuts to TatvAI, Subjects, Assessments and the review deck. **Share** text from another app to TatvaX to ask TatvAI about it.
-- **Share** study notes to WhatsApp and other apps from the phone's share sheet.
-- Wide tables (students, assignments, leaderboard) scroll sideways instead of stretching the page.
+- **Zero-downtime offline fallback**: Every AI call raises `AIUnavailable` on missing keys, rate limits, or network outages. Chat automatically falls back to BM25 notes search (for students) or database-backed staff templates (for teachers/principals), assessments fall back to the bundled 57-question bank, and translation falls back to Google Translate (`gtx`) and MyMemory.
+- **NDJSON streaming (`application/x-ndjson`)**: `POST /api/chat` opens a dedicated SQLite connection for the streaming generator and yields line-delimited JSON events (`start`, `delta`, `replace`, `done`, `error`) with `X-Accel-Buffering: no`. If the user clicks Stop or disconnects mid-stream, `GeneratorExit` still persists the question and partial reply.
+- **Multi-process consistency**: When deployed with multiple Gunicorn workers, `sync_ai_settings()` checks a lightweight signature of AI rows in `settings` before `/api/*` requests so changes made in the Teacher Console propagate to every worker automatically. `TATVAX_SHARED_RATE_LIMIT=1` moves sliding-window rate limits into SQLite (`BEGIN IMMEDIATE`), and the generated secret key is atomically linked into `instance/secret_key`.
+- **OS certificate trust**: On startup, `truststore.inject_into_ssl()` delegates outgoing HTTPS verification to the host OS trust store so school or enterprise TLS proxies do not break AI or translation requests, while `tatvax/network.py` preserves the original `ssl.SSLContext` for serving inbound LAN HTTPS.
 
-**Fixed**
-- On phones, the Ask box on the overview, the "+XP" pill and the achievement card no longer run off the edge or stretch, and cards, headings and buttons are smaller.
-- To-do rows and study-notes chapter buttons fitted the screen on wide phones only.
-- The teacher console's Students tab stretched the page to more than twice the width of a phone.
-- In the review deck, a card that failed to save left an unhandled error; it now says what went wrong.
-- Voice input on a plain http address now explains what to do, with a button that opens the secure address.
+---
 
-## What's new in version 2.7
+## Core Features in Depth
 
-**Roles and permissions**, ranked like a Discord server. Open **Teacher console > Roles**.
+### TatvAI: Role-Aware AI Companion
 
-- Every role has a rank. The **Owner** is always at the top with every permission; **Student**, the base role everyone has (guests included), is always at the bottom. The default ladder is Owner > Admin > Teacher > Student, and you can add your own roles in between (for example "Class monitor" or "Head of science").
-- Each role has its own permissions: *Administrator* (everything), *Manage roles*, *Manage AI settings*, *Manage study notes*, *Manage assignments*, *View students*, *View class analytics* and *Read feedback*. The base role's permissions decide what every learner can do: *Ask the AI Companion*, *Ask with a photo*, *Take assessments* and *Use the translator*.
-- People can hold several roles and get the permissions of all of them. Their highest role is their rank.
-- The ranking is enforced: you can only create, edit, move, delete or hand out roles below your own highest role, you can't give out a permission you don't have yourself, and you can't change the roles of anyone ranked level with or above you.
-- Only the Owner can pass ownership on (confirmed with their password); the former Owner keeps the Admin role.
-- The teacher console shows each person only the tabs their roles allow.
-- **Upgrading:** the first teacher account becomes the Owner and any other existing teachers become Admins, so nobody loses access. New accounts made with the teacher code get the Teacher role (notes, assignments, students, analytics and feedback, but not AI settings or roles).
+TatvAI adapts its system prompt, context injection, starter prompts, follow-up suggestions, and analytics behaviour based on the caller's persona (`staff.persona(conn, user)`):
 
-**Demo school**: `python run.py --demo` opens a ready-made school with staff in every role and a month of student activity, for presentations. A demo bar switches between six accounts (Principal, Teacher, Class Monitor, Star student, Hindi learner, New visitor) in one click, with a "What to show" list of features for each (see [Demo school](#demo-school-for-presentations)).
+| Persona | Who Gets It | Behaviour | Analytics & XP |
+|---|---|---|---|
+| **`student`** | Guests, students, and students holding extra roles (e.g., Class Monitor with a `grade` set) | Warm, patient step-by-step tutor using everyday Indian examples (cricket, rupees, rotis, monsoon), LaTeX math, and a short practice check. Grounded in school notes (or `school-faq.md` in TatvAI mode). Includes Tele-MANAS (`14416`) safety guidance. | Earns XP, streaks, daily goal progress, badges, and feeds class analytics. |
+| **`teacher`** | Staff without a `grade` who hold at least one staff permission (without `manage_roles`) | Professional colleague for lesson plans (CBSE/ICSE/state boards), worksheets, question papers with answer keys/rubrics, report-card remarks, parent circulars, PTM agendas, and student support. | Earns no XP/badges; excluded from student analytics and leaderboard. |
+| **`leader`** | Owner, Admin, and any staff member with `manage_roles` | Everything in `teacher`, plus school-wide performance reviews, staff appraisals, annual/term planning, admissions, budgets, inspections, and board compliance. | Earns no XP/badges; excluded from student analytics and leaderboard. |
 
-## What's new in version 2.6.1
+**Permission-scoped `<school_data>`**: When a teacher or leader chats with TatvAI, `staff.school_data()` injects live summaries strictly gated by their RBAC permissions:
+- `view_analytics`: student counts, 7-day active learners & questions, all-time assessment average, subject averages (lowest first), and per-class averages.
+- `view_students`: up to 60 student summaries and flagged learners needing attention (`average < 55%` or inactive `>= 7` days).
+- `manage_assignments`: up to 8 active assignments with completion ratios, averages, and unfinished student lists.
+- `view_feedback`: 30-day feedback count and latest 3 messages.
 
-A bug-fix release. Every fix to the server has a regression test (124 backend tests in total).
+**Offline staff assistant**: Without an AI key, `staff.offline_answer()` handles common requests directly from SQLite, the study notes, and the question bank — including *"How are my students doing this week?"*, *"Which students need extra help?"*, *"Who hasn't finished the latest assignment?"*, *"Write report card remarks for [Student]"*, *"Make a lesson plan on [topic] for Class [N]"*, *"Create a 10-question worksheet on [subject] with answers"*, and *"Draft a circular to parents about [event]"*.
 
-**Fixed**
-- **Questions with a photo work again.** The security policy blocked the browser from shrinking a photo, so every photo failed with "That picture couldn't be opened".
-- **Claude can be used on a fresh install**: the `anthropic` package is now in `requirements.txt`.
-- **Stopping an answer keeps the question.** Pressing Stop, or losing the connection, used to leave an empty chat in the history; the question and the answer so far are now saved.
-- **Opening another chat while an answer is arriving** stops that answer instead of mixing its text into the chat you opened.
-- **Assessments can be resumed.** A reload or "Continue" from the history picks up where you left off: practice answers so far, exam choices made on this device, and the time really left in a timed assessment. A half-done assignment is continued instead of restarted.
-- Copy buttons work when TatvaX is opened at a plain `http://` address on the school network.
-- "Explain my mistakes" works with any number of mistakes (it used to go over the 2000-character limit).
-- Long answers are translated in full, not cut off after 3000 characters.
-- A chat in a subject that was later deleted carries on with all the notes.
+**Conversation memory (`tatvax/memory.py`)**:
+- Replays up to 24 messages (`HISTORY_MESSAGES = 24`), stripping `<relevant_notes>` from older turns (keeping only the latest 2 user turns) and compacting earlier questions into a `<memory>` summary block.
+- In a new conversation, injects up to 6 recent questions asked by the same user in other sessions within the last 12 hours.
+- Recognizes user-stated names (`"My name is Riya"`) and classes, resolves follow-up back-references (`"what are its products?"`, `"tell me more"` without repeating already-shown sections), and answers meta-questions (`"what was my first question?"`, `"summarize our chat"`) even offline.
 
-**Fair assessments and rewards**
-- Exam and timed answers can no longer be seen one at a time before submitting.
-- Assessment XP is capped at 250 a day, and retakes share the assessment rate limit, so retaking the same test can't climb the leaderboard.
-- The server keeps the time: late timed submissions are graded but earn no timed bonus or Speedster badge.
-- Attempts at a teacher's assignment can't be deleted, and teachers see the first try's score (with the best score and number of tries alongside).
-- An assessment can't be submitted twice at the same moment for double XP.
+**Streaming follow-up suggestions (`tatvax/followups.py`)**:
+- The model appends `@@FOLLOWUPS@@` followed by 3 novel follow-up questions in the same completion (zero extra API calls). `FollowupSplitter` strips the marker and tail cleanly across arbitrary stream chunk boundaries.
+- In Notes Mode (or if the model omits follow-ups), `followups.from_notes()` suggests neighbouring topics from the same chapter.
 
-**Security and privacy**
-- Signing up while signed in is refused; it used to overwrite the account (a teacher could turn into a student).
-- Signing out clears this device's personal data (translation history, quiz drafts, reminders and offline copies of the profile and progress), which matters on shared school computers.
-- API keys set as server environment variables can't be revealed in the teacher console.
-- The AI server address can't point at cloud metadata services.
-- The leaderboard is only shown to people using the app, and lists students only.
-- `TATVAX_WEB_TRANSLATION=off` stops student text being sent to the free public translation services when no AI provider is set up.
-- Upgraded DOMPurify, KaTeX, React Router (now version 7) and Vite to fix their published security advisories (`npm audit`: 0 vulnerabilities).
+**Photo questions**:
+- Students with the `photo_questions` permission can attach or paste a photo of a textbook problem.
+- `frontend/src/lib/photo.js` downscales images client-side on an HTML5 `<canvas>` (JPEG, white background for transparent PNGs, stepping down from `1600px @ 0.85` to `800px @ 0.60` until `<= 1.45M` chars / ~1.1 MB).
+- On NVIDIA, photo questions automatically route to `nvidia/nemotron-3.5-super-vl-120b-a12b` while text questions stay on the chosen text model. Gemini, OpenAI, and Claude handle photos natively. Photos are never stored on disk or in the database; only a `[Photo] ` prefix is recorded in message history.
 
-**Correct numbers**
-- Progress reports count every question, including "All subjects" and TatvAI.
-- In mixed assessments, each subject is scored on its own questions (reports, the Subjects page and the teacher console).
-- Students who haven't chosen a class see only the work set for every class.
-- Chapters marked as read are saved on the account and follow you to other devices (marks kept only in the browser are moved across).
-- Dates such as "today" and "overdue" follow the school's clock on every device.
+---
 
-**Languages**
-- Study notes written in Indian scripts can be searched (and used by the AI Companion), and get readable addresses such as `/notes/विज्ञान`.
-- Hindi text containing words like "हमला" is no longer detected as Marathi.
-- Question-bank assessments are translated in one request instead of about 60.
+### Multilingual Engine (16 Indian Languages)
 
-**Running TatvaX**
-- With several server processes, AI settings saved in the teacher console reach every process.
-- "Test connection" no longer switches the AI provider students are using while it runs.
-- Worker processes starting together share one secret key, so nobody is signed out at random.
-- A photo question that fails because of a timeout or outage says so, instead of blaming the picture.
-- Notes added in a new version are imported on upgrade (notes a teacher edited or deleted are left alone).
-- Smaller fixes: failed photo answers earn no XP, duplicating a task respects the 500-task limit, the offline cache no longer grows with every page visited, and screen readers announce a finished answer once instead of every word.
-- The frontend now needs **Node.js 20+** to build.
+TatvaX supports **16 languages** (`tatvax/languages.py`) across chat, assessments, translation, speech, and UI localization:
 
-## What's new in version 2.6
+| Code | English Name | Native Name | Speech Locale (BCP-47) | Direction | Roman Transliteration |
+|---|---|---|---|---|---|
+| `en` | English | English | `en-IN` | `ltr` | N/A |
+| `hi` | Hindi | हिन्दी | `hi-IN` | `ltr` | Yes |
+| `bn` | Bengali | বাংলা | `bn-IN` | `ltr` | Yes |
+| `mr` | Marathi | मराठी | `mr-IN` | `ltr` | Yes |
+| `te` | Telugu | తెలుగు | `te-IN` | `ltr` | Yes |
+| `ta` | Tamil | தமிழ் | `ta-IN` | `ltr` | Yes |
+| `gu` | Gujarati | ગુજરાતી | `gu-IN` | `ltr` | Yes |
+| `kn` | Kannada | ಕನ್ನಡ | `kn-IN` | `ltr` | Yes |
+| `ml` | Malayalam | മലയാളം | `ml-IN` | `ltr` | Yes |
+| `pa` | Punjabi | ਪੰਜਾਬੀ | `pa-IN` | `ltr` | Yes |
+| `or` | Odia | ଓଡ଼ିଆ | `or-IN` | `ltr` | Yes |
+| `as` | Assamese | অসমীয়া | `as-IN` | `ltr` | Yes |
+| `ur` | Urdu | اردو | `ur-IN` | `rtl` | No |
+| `ne` | Nepali | नेपाली | `ne-NP` | `ltr` | Yes |
+| `sa` | Sanskrit | संस्कृतम् | `sa-IN` | `ltr` | Yes |
+| `gom` | Konkani | कोंकणी | `kok-IN` | `ltr` | Yes |
 
-- **Review deck**: every question a student gets wrong in an assessment becomes a review card. Cards come back on a widening schedule (today, tomorrow, in 3 days, a week, two weeks) until they are mastered. Mistakes from earlier assessments are added automatically on upgrade.
-- **Assignments**: teachers set an assessment or reading for a class, with a due date. Every student answers the same questions (written once, then reshuffled per student), and the Teacher console shows who has finished and their scores.
-- **Progress reports**: a printable PDF of a student's level, activity over 30 days, results per subject, recent assessments, badges and review deck. Students download their own from Progress; teachers download any student's from the Students table, for parents or records.
-- **Questions with a photo**: attach or paste a picture of a textbook problem. On NVIDIA, photo questions automatically use NVIDIA's free vision model (Nemotron 3.5 Super VL), while text questions stay on the model you chose. Gemini, OpenAI and Claude read photos with their usual models.
-- **Reminders**: a "For today" panel on the overview (to-dos due, review cards, unfinished assignments), counts in the sidebar, and a once-a-day reminder about due tasks. To-dos can link to a page, and "Add to to-do" appears on assessment results and on every chapter of the notes.
-- **16 languages**: Nepali, Sanskrit and Konkani join the 13 from before.
-- **Faster first visit**: pages and the maths renderer load when needed, so the first download is about a third of what it was (703 KB down to 268 KB).
-- **Undo**: deleting a to-do, an assessment or a review card can be undone from the notification.
-- **School time zone**: streaks, daily goals and due dates follow the school's clock (India by default; set `TATVAX_UTC_OFFSET_MINUTES` elsewhere).
-- **Several server processes**: set `TATVAX_SHARED_RATE_LIMIT=1` to keep rate limits in the database so all workers share them.
-- **Continuous integration**: GitHub Actions runs the backend tests on Python 3.11 and 3.13 and builds the frontend on every push.
-- The interface of the to-do list, assessment history and exports is translated into every language.
+- **Script-based language detection (`detect_language`)**: Inspects Unicode script ranges and disambiguates Devanagari languages using whole-word tokens (e.g., Marathi `ळ` / whole-word lexicon so Hindi words like `"हमला"` are not misclassified as Marathi; Nepali lexicon) and Bengali-Assamese (`ৰ`, `ৱ`).
+- **Roman transliteration (`frontend/src/lib/transliterate.js`)**: Rule-based ISCII/Unicode transliterator for 14 Brahmic scripts (handling schwa deletion, Tamil consonant softening, Malayalam chillu & `ന്റ`, Punjabi tippi/addak, and nukta). Users can toggle between Native Script and Romanized UI in Settings.
+- **3-tier translation pipeline (`tatvax/translation.py`)**:
+  1. Active AI provider (preserves Markdown, LaTeX, and exact line counts).
+  2. Google Translate `gtx` endpoint (chunked at 3,500 chars, `@lru_cache(maxsize=512)`).
+  3. MyMemory public API (for strings `<= 480` chars, `@lru_cache(maxsize=512)`).
+  - Set `TATVAX_WEB_TRANSLATION=off` to disable tiers 2 and 3 for strict data privacy.
+  - Batch helper `translate_lines()` translates entire offline quizzes or follow-up lists in a single request.
 
-## What's new in version 2.5.1
+---
 
-- **Any AI provider**: NVIDIA (unchanged, still the default), Google Gemini, Groq, OpenRouter, OpenAI, Anthropic Claude, Mistral, DeepSeek, Together AI, xAI, a local Ollama, or any OpenAI-compatible server. Each provider keeps its own key and model, and teachers switch between them in **Teacher console > AI settings**. Requests adapt automatically when a model rejects an option (for example `temperature` or `max_tokens`), so new models work without code changes.
-- **Faster answers**: reasoning is turned off for NVIDIA models that think before answering, the prompt sends only the relevant notes, and longer assessments are written in parallel batches. In testing, the first words of an answer arrived in about 1.6 s, and a 20-question assessment took about 12 s instead of 60–90 s.
-- **TatvAI**: the help desk is now TatvAI, an AI companion for school questions and study help.
-- **Subject artwork**: every subject has its own illustration, used as its logo and as the backdrop of its cards everywhere in the app. Gradients are gone.
-- **A new Subjects page** with chapters, topics, your questions, average score, notes read and quick links for every subject.
-- **To-do list**: tasks with notes, priority, due dates, subjects, tags and steps; views for today, upcoming and overdue; search, sorting, drag-to-reorder, duplicate and bulk actions. A to-do panel in the profile menu shows what's next.
-- **Prompt tools**: copy, edit (the conversation continues from the edited question) or re-ask any question, plus copy and clear in the message box.
-- **Assessment history**: review any past assessment, retake it with the questions reshuffled, or delete it.
-- **PDF exports**: study notes for any subject, and assessment reports with the score, a per-subject breakdown, and every question with the correct answer and explanation.
-- **Translator**: all 16 languages are listed on both sides; no more "More" menu.
-- **A simpler profile menu**, with language, daily goal, theme and sound moved into **Settings**.
+### Voice Input & Read-Aloud
 
-## What's new in version 2
+- **Speech-to-Text (STT)**:
+  - **Primary**: Browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) with live interim results in Chrome and Edge, paired with a 5-bar Web Audio API `AnalyserNode` microphone level meter.
+  - **Automatic Server Fallback (`POST /api/stt`)**: On Brave, Firefox, or whenever the browser speech service returns `network` / `service-not-allowed` / `language-not-supported`, `frontend/src/lib/voice.js` switches to recording mono audio via `AudioContext` + `ScriptProcessorNode`, calibrates room noise, detects 1.3 s of silence (up to 15 s max), downsamples to **16 kHz 16-bit PCM**, and sends base64 PCM to `tatvax/speech.py` (which forwards to Google's Chromium speech endpoint; disable via `TATVAX_WEB_SPEECH=off`).
+  - On phones over plain HTTP, tapping the microphone displays a guided prompt with a one-tap link to the `https://` LAN address.
+- **Text-to-Speech (TTS)**:
+  - Prefers browser `window.speechSynthesis` (matching `{lang}-in` first, then `{lang}`, at rate `0.95`).
+  - Falls back to `POST /api/tts` using in-memory `gTTS` (`@lru_cache(maxsize=64)`, no temp files written to disk).
+  - `speech.clean_for_speech()` strips Markdown, code fences, emoji, and converts LaTeX (`\frac`, `\sqrt`, `\pi`, `^2`, etc.) into readable symbols while preserving every Indic vowel sign (matra).
 
-Version 2 is a complete rewrite of the [v1 prototype](https://github.com/pingakshgaur/TatvaX-AI-PROTOTYPE/tree/main).
+---
 
-| Area | v1 prototype | v2 |
+### Assessments & Evaluation
+
+- **Builder (`frontend/src/pages/Assessments.jsx`, `tatvax/quiz.py`)**:
+  - Combine **multiple subjects** in a single assessment, optionally specify a topic, choose **3 to 30 questions** (presets: 5, 10, 15, 20, 30), difficulty (`easy`, `medium`, `hard`, `mixed`), and mode:
+    - **Practice**: Immediate feedback and explanation after each question, with answer-streak combos.
+    - **Exam**: Answer in any order with a question navigator grid, flag-for-review, local draft auto-save (`tatvax.quiz-draft.<id>`), swipe navigation on touch devices, and bulk grading on submit (answers cannot be peeked before submission).
+    - **Timed**: Exam mode with a server-anchored countdown (`easy`: 45 s/Q, `medium`/`mixed`: 60 s/Q, `hard`: 90 s/Q, plus 30 s network grace). Haptic warning at 30 seconds remaining and auto-submit at 0. Late submissions are graded but earn no timed bonus or Speedster badge.
+- **Generation**:
+  - With AI enabled, longer assessments are generated in parallel batches of 5 (`ThreadPoolExecutor`) with strict JSON schema validation and option shuffling.
+  - Without AI, questions are drawn from `content/quizzes/*.json` (57 questions across 4 subjects) and batch-translated in a single request when needed.
+- **Resuming, Fairness & Review**:
+  - Unfinished assessments and assignments can be resumed from Assessment History or Assignments with remaining server time intact.
+  - Per-subject scoring splits mixed assessments accurately so every subject is graded only on its own questions.
+  - One-click **Retry my mistakes** (`POST /api/quiz/:id/retry`), **Explain my mistakes** (pre-fills Chat with missed questions), **Retake** (reshuffled), **Add to to-do**, and **PDF Export** (`/print/assessment/:id`).
+  - Assignment attempts cannot be deleted; concurrent double-submission is prevented.
+
+---
+
+### Spaced Repetition Review Deck
+
+Implemented in `tatvax/review.py` and `frontend/src/pages/Review.jsx`:
+
+- Every incorrect or skipped question in a finished assessment is automatically fingerprinted and added (or reset) to **Box 0** of the student's review deck. Existing databases automatically backfill past mistakes on upgrade.
+- **6-Box Leitner Schedule**:
+
+| Box | Status | Next Review Interval |
 |---|---|---|
-| Answers | Keyword overlap returned raw paragraphs | **TatvAI, the AI Companion** (open models on NVIDIA's free API) explains step by step, grounded in the school's notes, in the student's language. Without a key, a BM25 search over the notes answers instead. |
-| Languages | 8 | **16**: English, Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, Urdu, Nepali, Sanskrit, Konkani |
-| Voice | Recorded from the *server's* microphone; crashed on use | Speech recognition **in the browser**; read-aloud uses the browser's voice, or server-generated audio as a fallback |
-| Content | `content_library/*.txt` was never loaded (path bug) | Notes stored in a database, editable by teachers, used instantly by the AI Companion |
-| Frontend | HTML/CSS/JS template | **React 18 + Vite**, custom design system, 5 themes, installable PWA with offline notes |
-| Accounts | None | Guest mode, accounts, teacher role, progress synced across devices |
-| Practice | None | **Assessments**: AI-generated (or from a built-in question bank) with explanations |
-| Motivation | None | XP, levels, daily streaks, 10 achievements, weekly class leaderboard |
-| Teachers | None | Teacher console: analytics, student table, content editor, feedback inbox |
-| Security | Hard-coded secret key, `debug=True` on `0.0.0.0`, feedback (with emails) saved to a public folder | Generated secret, local-only dev server, strict CSP, JSON-only writes (CSRF defence), rate limits, private feedback |
-| Tests | None | 141 backend tests, run on every push by GitHub Actions |
+| Box 0 | New / Just missed | Today (`0` days) |
+| Box 1 | Learning | Tomorrow (`1` day) |
+| Box 2 | Reinforcing | `3` days |
+| Box 3 | Familiar | `7` days |
+| Box 4 | Strong | `16` days |
+| Box 5 | **Mastered** | Retired (`35` days) |
 
-Bugs fixed from v1 include: speech output stripped the vowel signs (matras) from every Indic sentence; good translations were thrown away whenever they contained the word "error"; word replacements turned "hardware" into "needs practiceware"; voice input crashed; the app crashed at start-up on a default Windows console.
-
-### Roadmap items delivered
-
-From the v1 roadmap: AI integration (free NVIDIA-hosted models), user authentication and profiles, learning progress tracking, multiple UI themes, PWA offline support, 15+ language support (16 delivered), gamification (points, badges, leaderboards), interactive quizzes and assessments, an analytics dashboard, AI Companion personalisation (by class, language and role), and a teacher dashboard with a content editor.
+- Correct answers advance the card one box and award **+2 XP** (capped at **40 XP/day**). Incorrect answers reset the card to Box 0 (due tomorrow) and increment `lapses`. Sessions serve up to 20 due cards at a time, filterable by subject.
 
 ---
 
-## Features
+### Study Notes & Content Library
 
-**For students**
-- **AI Companion for every subject**: mathematics, science, English and social studies, plus any subject a teacher adds. Answers stream in live with rendered maths, and TatvAI adapts its explanations to the student's class.
-- **Follow-up suggestions**: after every answer, three new, clickable questions that build on it (never repeating what was already asked).
-- **TatvAI**: an AI companion for admissions, fees, exams, rules and general study help. School facts come only from the school's information, so it never invents fees, dates or phone numbers.
-- **Assessments**: pick several subjects at once, 3–30 questions, easy/medium/hard/mixed difficulty, and three modes: practice (instant feedback), exam (question navigator and flags, marked at the end) and timed. Results show a per-subject breakdown, and one click retries just the mistakes or sends them to the AI Companion to explain. Every assessment is saved to a history where it can be reviewed, retaken or exported as a PDF report.
-- **Study notes**: colour-coded chapter and topic cards with example/remember/formula callouts, reading progress, "mark as read", a quiz per chapter, search and PDF export. Available offline once opened.
-- **Translator**: translate as you type between 16 languages (all listed on both sides), with language detection, voice input, read-aloud and history (<kbd>Ctrl</kbd>+<kbd>K</kbd>). Any answer can also be translated in place.
-- **Voice**: ask by speaking (with a live microphone level), and listen to any answer. Works in Brave and Firefox too: the server turns the recording into text.
-- **Rewards**: XP and levels, daily streaks, an adjustable daily goal, 13 achievements in four rarities with full-screen celebrations, and a weekly leaderboard (opt-out available).
-- **To-do list**: plan homework and revision with priorities, due dates, subjects, tags and steps.
-- **Profile menu**: level, XP, daily goal and a to-do panel from the avatar in the top bar, with language, theme, goal, sound and vibration in Settings.
-- **On your phone**: a phone layout with a bottom tab bar, swipe gestures and vibration feedback; open it from any phone on the same Wi-Fi with `python run.py --lan` and install it as an app.
+- **Database-backed CMS (`tatvax/knowledge.py`, `tatvax/admin.py`)**:
+  - Bundled Markdown files in `content/subjects/` and `content/helpdesk/` seed the `documents` table on first run (tracked via `content_seeded` in `settings` so future upgrades import newly bundled notes without overwriting teacher edits or deletions).
+  - Teachers with `manage_content` can create, edit (with live Markdown preview), and delete subjects or school information pages; changes take effect immediately for TatvAI, search, and assessments.
+- **Unicode & Indic-Safe BM25 Search (`LibraryIndex`)**:
+  - Splits documents on `#`/`##`/`###` headings and bold topic lines (`**Topic**`).
+  - Tokenizes across all Unicode Letter/Mark/Number (`LMN`) categories so Indic words with matras and viramas stay intact, filters English + Hindi stopwords, applies light English plural stemming, and computes BM25 (`k1 = 1.4, b = 0.75`) with lazy invalidation whenever `documents.updated_at` changes.
+  - Slugs preserve non-Latin scripts (`slugify("विज्ञान") -> "विज्ञान"`).
+- **Reader Experience (`frontend/src/pages/Library.jsx`)**:
+  - Sticky reading-progress bar, `IntersectionObserver` chapter table of contents, server-synced chapter read checkmarks (`PUT /api/library/:slug/read`), coloured `example` / `note` / `formula` callouts, per-chapter "Quiz me" and "To-do" buttons, per-topic "Ask AI Companion", Web Share API sharing, PDF export, and `.md` download.
+- **Bundled Curriculum (`content/`)**:
 
-**For teachers**
-- **AI settings**: choose the AI provider (NVIDIA, Gemini, Groq, OpenRouter, OpenAI, Claude, Mistral, DeepSeek, Together, xAI, Ollama or a custom server), paste its key, load the models it offers and test the connection, with no restart needed.
-- Class analytics: active learners, questions per day, subjects, languages, and average assessment scores by subject (lowest first, to show what needs revision).
-- A student table with level, XP, questions, assessments, average score and last activity.
-- A Markdown content editor with live preview. Add a subject and the AI Companion, search and assessments use it immediately.
-- A feedback inbox.
-- **Roles**: a Discord-style ladder of roles (Owner > Admin > Teacher > ... > Student) with per-role permissions, so each person gets exactly the access they need.
+| Document | Kind | Chapters (H2) | Topics | Bundled Quiz Bank |
+|---|---|---:|---:|---:|
+| `content/subjects/mathematics.md` | `subject` | 13 | 60 | 15 questions (5 easy, 7 med, 3 hard) |
+| `content/subjects/science.md` | `subject` | 13 | 116 | 14 questions (5 easy, 7 med, 2 hard) |
+| `content/subjects/english.md` | `subject` | 12 | 105 | 14 questions (5 easy, 8 med, 1 hard) |
+| `content/subjects/social-studies.md` | `subject` | 10 | 119 | 14 questions (4 easy, 8 med, 2 hard) |
+| `content/helpdesk/school-faq.md` | `helpdesk` | 10 | 96 | — |
+| **Total** | **5 docs** | **58** | **496** | **57 questions** |
 
 ---
 
-## Quick start
+### Gamification & Motivation
 
-You need **Python 3.10+** and **Node.js 20+**.
+Implemented in `tatvax/gamification.py` and `frontend/src/components/Celebration.jsx`:
+
+- **Level Curve**: Cumulative XP required for level $L$ is $\text{XP}(L) = 50 \cdot L \cdot (L - 1)$ (Level 1 = 0, Level 2 = 100, Level 3 = 300, Level 4 = 600, Level 5 = 1,000, ...).
+- **XP Awards & Anti-Farming Caps**:
+  - Asking a question: **+5 XP** (capped at **100 XP/day**).
+  - First activity of the day: **+10 XP** daily bonus.
+  - Meeting the adjustable daily goal (default 5 actions/day, configurable 1–50): **+15 XP** (once per day).
+  - Completing an assessment: **+10 XP** + **+5 XP per correct answer**, plus **+20 XP** Perfect Bonus (`100%` on `>= 5` questions) and **+10 XP** Timed Bonus (`>= 80%` on time) — total assessment XP capped at **250 XP/day**.
+  - Spaced repetition review: **+2 XP** per correct card (capped at **40 XP/day**).
+- **Streaks & School Clock**: Consecutive active days follow `TATVAX_UTC_OFFSET_MINUTES` (default `330` = IST) rather than UTC or client clocks; streaks remain alive through the next day.
+- **13 Achievements Across 4 Rarities** (with full-screen canvas confetti, Web Audio arpeggio chimes, and Android haptics):
+
+| Rarity | Badge ID | Title | Unlock Requirement |
+|---|---|---|---|
+| **Common** | `first_question` | First Step | Ask your first question |
+| **Common** | `first_quiz` | Quiz Starter | Finish your first assessment |
+| **Rare** | `curious_25` | Curious Mind | Ask 25 questions |
+| **Rare** | `streak_3` | On Fire | Learn 3 days in a row |
+| **Rare** | `polyglot` | Polyglot | Learn in 3 different languages |
+| **Rare** | `all_rounder` | All-Rounder | Ask questions in 4 different subjects |
+| **Rare** | `explorer` | Explorer | Take assessments in 3 different subjects |
+| **Epic** | `perfect_quiz` | Perfectionist | Score 100% on an assessment of 5+ questions |
+| **Epic** | `marathon` | Marathon Mind | Finish an assessment of 20+ questions |
+| **Epic** | `speedster` | Speedster | Score 80%+ on time in a timed assessment |
+| **Epic** | `quiz_master` | Quiz Master | Finish 10 assessments |
+| **Legendary** | `streak_7` | Unstoppable | Learn 7 days in a row |
+| **Legendary** | `scholar_100` | Scholar | Ask 100 questions |
+
+- **Weekly Class Leaderboard**: Ranks registered students (excluding staff and opt-outs) by XP earned over the last 7 days.
+
+---
+
+### Assignments, To-Do Planner & PDF Exports
+
+- **Assignments (`tatvax/assignments.py`)**:
+  - Teachers (`manage_assignments`) create **assessment** assignments (questions generated once and reshuffled per student) or **reading** assignments targeting a specific class (1–12) or every class, with optional due dates and instructions.
+  - The Teacher Console tracks who is `todo`, `started`, or `done`, recording the **first-try score** alongside the **best score** and attempt count.
+- **Study To-Do Planner (`tatvax/todos.py`, `frontend/src/pages/Todos.jsx`)**:
+  - Up to **500 tasks** per learner with notes (up to 4,000 chars), priority (`low`, `medium`, `high`, `urgent`), due date, subject link, internal page link (e.g., from assessment results or study note chapters), up to 8 tags, and up to 30 subtasks.
+  - Views for All, Active, Today, Upcoming, Overdue, and Done; drag-and-drop manual reordering, duplication, undoable delete (6-second undo toast), bulk actions, a Profile Menu quick panel, and a once-a-day due reminder toast.
+- **Standalone Printable PDF Reports (`tatvax/reports.py`, `frontend/src/pages/Print.jsx`)**:
+  - `/print/notes/:slug`: Formatted study notes with cover, table of contents, chapters, callouts, and `.md` download.
+  - `/print/assessment/:id`: Completed assessment report (score band, subject breakdown, every question with explanation) or blank question paper.
+  - `/print/report` & `/print/student/:id`: 30-day student progress report (level, XP, streak, active days, per-subject mastery, review deck status, assignments, badges) for parents and school records.
+
+---
+
+### Hierarchical Roles & Permissions (RBAC)
+
+Implemented in `tatvax/roles.py` and `frontend/src/pages/Roles.jsx`, modeled after Discord's ranked role ladder:
+
+- **Built-in Ladder**: `Owner` (position `1,000,000`, immutable, all permissions) → `Admin` (position `3`, `administrator`) → `Teacher` (position `2`, teaching + learning permissions) → custom roles in between (up to 50 total) → `Student` (position `0`, base role held by everyone including guests).
+- **12 Granular Permissions**:
+
+| Group | Permission ID | Description |
+|---|---|---|
+| **Management** | `administrator` | Grants every permission (including future ones). |
+| **Management** | `manage_roles` | Create, edit, reorder, delete, and assign roles below your own rank. |
+| **Management** | `manage_ai` | Configure AI providers, models, base URLs, and save/reveal API keys. |
+| **Teaching** | `manage_content` | Create, edit, and delete subjects and school information documents. |
+| **Teaching** | `manage_assignments` | Create/manage class assignments and view student completion & scores. |
+| **Teaching** | `view_students` | View the students roster and download any student's progress report. |
+| **Teaching** | `view_analytics` | View class analytics (questions, languages, subject averages). |
+| **Teaching** | `view_feedback` | Read learner/parent feedback messages. |
+| **Learning** | `ask_tutor` | Ask TatvAI about subjects, studies, and school information. |
+| **Learning** | `photo_questions` | Attach photos to TatvAI questions. |
+| **Learning** | `take_assessments` | Start assessments, retakes, retries, and assignment quizzes. |
+| **Learning** | `use_translator` | Use the 16-language translator and inline answer translation. |
+
+- **Strict Hierarchy Rules**:
+  - You can only create, edit, move, delete, or assign roles strictly **below** your own highest role.
+  - You cannot grant or revoke a permission you do not hold yourself.
+  - You cannot modify the roles of any user ranked **at or above** you.
+  - Only the **Owner** can transfer ownership (`POST /api/admin/owner/transfer`, confirmed with password); the former Owner retains the `Admin` role.
+  - A student with a `grade` set who also holds a staff role (e.g., *Class Monitor* with `view_analytics`) stays classified as a student in class lists, leaderboard, and TatvAI persona.
+
+---
+
+### Phone-First Mobile UX, LAN Mode & PWA
+
+- **Dual-Protocol Single-Port Server (`tatvax/network.py`)**:
+  - Starting with `python run.py --lan` binds to `0.0.0.0` and uses `make_dual_server()`, a threaded Werkzeug server that peeks at the first byte of each TCP connection (`socket.MSG_PEEK`): `0x16` (TLS ClientHello) is wrapped with an auto-generated **EC SECP256R1** self-signed X.509 certificate (825-day validity, SANs for `localhost` + all LAN IPv4s, cached in `instance/certs/`), while all other connections are served over plain HTTP on the **same port**.
+  - Prints both the network URL and a half-block Unicode **QR code** directly in the terminal, and exposes `/api/network` + `/api/network/qr.svg` in the app under **Profile menu > On your phone**.
+- **Phone-First Interface (`frontend/src/styles/mobile.css`, `frontend/src/lib/mobile.js`, `MobileNav.jsx`)**:
+  - Fixed 5-tab bottom navigation bar (`Overview`, `Subjects`, `TatvAI`, `Assessments`, `More`) at `<= 760px` with live badge counts.
+  - Touch gestures: left-edge swipe (`startX < 28px`) opens the navigation drawer; horizontal swipe moves between exam questions.
+  - Virtual keyboard awareness (`visualViewport` toggles `html.keyboard-open` and `--keyboard-inset` so the chat composer stays above the keyboard and the bottom bar hides).
+  - Android haptic vibration (`tap`, `correct`, `incorrect`, `success`, `warning`), Screen Wake Lock during assessments, iOS 16px anti-zoom inputs, safe-area inset padding, and native Web Share API.
+- **Installable PWA (`manifest.webmanifest`, `sw.js`)**:
+  - Standalone display mode, 4 home-screen shortcuts (`Ask TatvAI`, `Subjects`, `Assessments`, `Review deck`), and `share_target` (`GET /tatvai?q=...`) so text shared from other apps opens directly in TatvAI.
+  - Service Worker (`tatvax-2.8.0`): precaches app shell, cache-first for hashed `/assets/*` (trimmed to 150 entries), network-first with cache fallback for `/api/bootstrap`, `/api/library`, `/api/me`, and `/api/progress`.
+
+---
+
+## AI Providers & Configuration
+
+`tatvax/ai.py` supports **12 AI providers** out of the box. Every provider retains its own saved API key, model, and optional base URL in the `settings` table, and teachers (`manage_ai`) can switch providers, load available models, and test connections with latency readouts in **Teacher console > AI settings** without restarting the server.
+
+| Provider ID | Name | SDK / Protocol | Environment Variable(s) | Default Model | Notes |
+|---|---|---|---|---|---|
+| `nvidia` | **NVIDIA** *(default)* | OpenAI-compatible | `NVIDIA_API_KEY` | `nvidia/nemotron-3-super-120b-a12b` | Free key (`nvapi-`), ~40 req/min; `enable_thinking: False` for fast TTFT; auto-routes photos to `nvidia/nemotron-3.5-super-vl-120b-a12b`. |
+| `gemini` | Google Gemini | OpenAI-compatible | `GEMINI_API_KEY`, `GOOGLE_API_KEY` | `gemini-flash-latest` | Free tier with daily limits; native vision. |
+| `groq` | Groq | OpenAI-compatible | `GROQ_API_KEY` | `openai/gpt-oss-120b` | Free tier; very low latency; `reasoning_effort: low`. |
+| `openrouter` | OpenRouter | OpenAI-compatible | `OPENROUTER_API_KEY` | `openrouter/auto` | Single key for hundreds of models (free & paid). |
+| `openai` | OpenAI | OpenAI-compatible | `OPENAI_API_KEY` | `gpt-5.5` | Paid; native vision; `reasoning_effort: low`. |
+| `anthropic` | Anthropic Claude | Anthropic SDK | `ANTHROPIC_API_KEY` | `claude-opus-5-5` | Paid; native vision via `anthropic` package. |
+| `mistral` | Mistral AI | OpenAI-compatible | `MISTRAL_API_KEY` | `mistral-large-latest` | Free experiment tier available. |
+| `deepseek` | DeepSeek | OpenAI-compatible | `DEEPSEEK_API_KEY` | `deepseek-chat` | Low-cost API; also supports `deepseek-reasoner`. |
+| `together` | Together AI | OpenAI-compatible | `TOGETHER_API_KEY` | *(auto-selected)* | Open models; free credits for new accounts. |
+| `xai` | xAI Grok | OpenAI-compatible | `XAI_API_KEY` | *(auto-selected)* | Paid API. |
+| `ollama` | Ollama (Local) | OpenAI-compatible | *(no key needed)* | *(auto-selected)* | Runs locally at `http://localhost:11434/v1`; fully private. |
+| `custom` | Custom Server | OpenAI-compatible | `TATVAX_CUSTOM_API_KEY` | *(user-defined)* | Any OpenAI-compatible server URL (SSRF-checked). |
+
+**Built-in AI resilience features**:
+- **Recommended NVIDIA models**: `nvidia/nemotron-3-super-120b-a12b` (default), `deepseek-ai/deepseek-v4.1-flash`, `moonshotai/kimi-k2.6`, `mistralai/mistral-large-2-instruct`, `google/gemma-4-31b-it`.
+- **`_ThinkFilter`**: Strips `<think>...</think>` reasoning blocks emitted by reasoning models even when tags split across streamed chunks.
+- **Adaptive request options**: If a model rejects an optional parameter (e.g., `temperature`, `max_tokens`, `extra_body`, `reasoning_effort`), `ProviderState.dropped` remembers and omits it on subsequent calls automatically.
+
+---
+
+## Quick Start
+
+**Prerequisites**: **Python 3.10+** and **Node.js 20+**.
 
 ```bash
 git clone https://github.com/pingakshgaur/TatvaX-AI-PROTOTYPE.git
@@ -206,7 +388,7 @@ cd TatvaX-AI-PROTOTYPE
 # 1. Backend
 python -m venv .venv
 .venv\Scripts\activate          # Windows
-source .venv/bin/activate       # macOS / Linux
+# source .venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
 
 # 2. Frontend (builds once into frontend/dist, which Flask serves)
@@ -219,209 +401,430 @@ cd ..
 python run.py
 ```
 
-Open **http://localhost:5000**. The first account you create becomes the **Owner**, with every permission.
+Open **http://localhost:5000**. The **first account** you register becomes the **Owner** with full permissions. To connect an AI provider, obtain a free key from [build.nvidia.com](https://build.nvidia.com/settings/api-keys) and paste it into **Teacher console > AI settings** (or set `NVIDIA_API_KEY` in `.env`).
 
-### Demo school (for presentations)
-
-```bash
-python run.py --demo
-```
-
-This opens **Sunrise Public School**, a fictional school with a month of history, kept in its own `instance-demo/` folder (your real `instance/` data is never touched).
-
-A **demo bar** at the top of every page switches between six accounts in one click, with no passwords. **What to show** lists the features to present for the account in use, each one a link:
-
-| Account | Shows |
-|---|---|
-| **Principal** (Owner) | **TatvAI as a principal's assistant** (school-wide summary, circulars, staff meeting agenda), class analytics, **Roles and permissions**, AI settings, the notes editor, PDF reports, feedback |
-| **Teacher** | **TatvAI as a teaching assistant** (lesson plans, worksheets, who needs help), assignments and who has finished, students and reports, the notes editor. No AI settings or Roles tab: the permission system at work |
-| **Class Monitor** | A student whose extra role opens the class analytics, and nothing more |
-| **Star student** | Daily goal, a 12-day streak, badges and leaderboard, review deck, assignments, assessment history, to-dos, the AI Companion |
-| **Hindi learner** | The whole interface in Hindi, a chat in Hindi, a full review deck, the progress report PDF |
-| **New visitor** | Everything a first-time visitor can do without an account |
-
-The demo bar and passwordless switching exist only when TatvaX is started with `--demo`. Every account can also sign in normally with the password `tatvax-demo` (the full list, including the Head of Department and the other students, is in `instance-demo/DEMO_ACCOUNTS.txt`).
-
-The school has 16 students in classes 6 to 10 learning in 12 languages, about 750 questions (including chats in Hindi, Tamil and Bengali), 120+ assessments, review cards, six assignments at different stages, to-dos, chapters read and parent feedback. Streaks and due dates are relative to the day the demo is built, so run `python run.py --demo-reset` on the day of a presentation to rebuild it. Answers come from the study notes until you add an AI key in **Teacher console > AI settings**.
-
-### Use it on your phone
-
-Run TatvaX on your laptop and open it on any phone or tablet connected to the **same Wi-Fi** (or to the laptop's hotspot):
+### Demo School (For Presentations)
 
 ```bash
-python run.py --lan
+python run.py --demo            # builds instance-demo/ on first run and starts TatvaX
+python run.py --demo-reset      # rebuilds fresh so streaks and due dates match today
+python -m tatvax.demo --reset   # build only, without starting the server
 ```
 
-The terminal shows the address and a QR code:
+Starts **Sunrise Public School** in an isolated `instance-demo/` folder (leaving `instance/` untouched) with 30 days of realistic history: 7 staff members, 16 students across Classes 6–10 learning in 12 languages, 3 custom roles (*Head of Department*, *Content Editor*, *Class Monitor*), ~750 questions (including native Hindi, Tamil, and Bengali chats), 120+ assessments, review cards, 6 assignments, to-dos, and parent feedback.
 
+A **demo bar** at the top of every page enables one-click passwordless switching between 6 personas (and a guided "What to show" checklist):
+
+| Persona | Role | Highlights to Demonstrate |
+|---|---|---|
+| **Principal** | Owner | TatvAI as principal's assistant, class analytics, Discord-style Roles & Permissions, AI settings, notes CMS, PDF reports, feedback |
+| **Teacher** | Teacher | TatvAI as teaching assistant (lesson plans, worksheets, struggling students), assignments & scores, students table, notes editor (no AI/Roles tabs) |
+| **Class Monitor** | Student + Class Monitor | Custom role granting *only* class analytics while remaining a student in Class 8 |
+| **Star student** | Student | Daily goal, 12-day streak, badges & leaderboard, review deck, assignments, assessment history, to-dos |
+| **Hindi learner** | Student | Full Hindi interface, Hindi chat history, review deck, progress report PDF |
+| **New visitor** | Guest | Zero-signup learning experience |
+
+All demo accounts also accept password `tatvax-demo` (full roster in `instance-demo/DEMO_ACCOUNTS.txt`). The `/api/demo/*` endpoints return `404` unless `--demo` / `TATVAX_DEMO=1` is active.
+
+### Use TatvaX on Your Phone (LAN Mode)
+
+```bash
+python run.py --lan             # phones on the same Wi-Fi can open it, voice input included
+python run.py --demo --lan      # demo school on phones
 ```
-On your phone (connected to the same Wi-Fi), open:
-    https://192.168.0.141:5000
 
-...or scan this with the phone's camera:
+1. Scan the terminal QR code (or open **Profile menu > On your phone** in the app).
+2. On first visit to the `https://` URL, accept the self-signed certificate warning (**Advanced > Proceed** in Chrome/Brave/Edge, or **Show Details > visit this website** in Safari). HTTPS is required by mobile browsers for microphone access, PWA installation, and offline Service Worker caching.
+3. Plain `http://` works on the same port with no warning (without voice input). Set `TATVAX_HTTPS=off` to disable HTTPS.
+4. **Windows Firewall**: Allow Python on **Private** networks when prompted, and ensure Wi-Fi is set to a Private profile (not Guest Wi-Fi with client isolation).
+
+### Development Mode
+
+Run Flask and the Vite hot-reload server side by side (Vite proxies `/api` to `http://127.0.0.1:5000`):
+
+```bash
+# Terminal 1: Flask API on :5000
+python run.py
+
+# Terminal 2: React + Vite HMR on :5173 (or `npm run dev:lan` for phones)
+cd frontend
+npm run dev
 ```
-
-**The first time, the phone warns "Your connection is not private".** That's expected: phones allow the microphone (voice input), installing the app and offline notes only on https addresses, so TatvaX makes its own certificate for your network (kept in `instance/certs/`, made again if the laptop's address changes). Tap **Advanced > Proceed** (Chrome, Brave, Edge) or **Show Details > visit this website** (Safari) once.
-
-The same port also answers on plain http (`http://192.168.0.141:5000`): no warning, but no voice input. Tapping the microphone there offers a button that opens the https address. `TATVAX_HTTPS=off` turns https off.
-
-**Voice input works in every browser.** Chrome and Edge use their own speech recognition. In Brave and Firefox, or when the browser's speech service doesn't answer, the phone records the question and the laptop sends it to Google's free speech service to turn it into text (`TATVAX_WEB_SPEECH=off` turns that off). The laptop needs an internet connection for this. The microphone on the phone's keyboard works everywhere too.
-
-The flags combine with the demo school: `python run.py --demo --lan`. (`--https` is still accepted, but `--lan` already includes it.)
-
-If the phone can't connect:
-- Check that both are on the same network. Guest Wi-Fi often keeps devices apart.
-- On Windows, allow Python through the firewall for **private** networks when Windows asks (or in *Windows Security > Firewall > Allow an app*), and set the Wi-Fi to a **Private** network.
-- If the laptop has several addresses (VPN, virtual adapters), **profile menu > On your phone** lists all of them.
-
-For frontend development on a phone, run `npm run dev:lan` in `frontend/` alongside `python run.py`, and open the network address Vite prints.
-
-### Connecting an AI provider
-
-TatvaX works with many AI providers. NVIDIA, Google Gemini and Groq all offer **free API keys**. The default is NVIDIA:
-
-1. Go to [build.nvidia.com](https://build.nvidia.com) and sign in or create a free NVIDIA account.
-2. Open your profile menu and choose **API Keys**, then **Generate API Key**. The key starts with `nvapi-`.
-3. In TatvaX, sign in as the teacher and open **Teacher console > AI settings**. Paste the key, pick a model, and select **Save**. TatvaX tests the connection right away.
-
-You can also set `NVIDIA_API_KEY` in a `.env` file (see `.env.example`); a key saved in the console takes priority.
-
-| Model | Notes |
-|---|---|
-| `deepseek-ai/deepseek-v4.1-flash` | Very good at maths and step-by-step reasoning |
-| `moonshotai/kimi-k2.6` | Large general model with detailed answers |
-| `nvidia/nemotron-3-super-120b-a12b` (default) | Fast general-purpose model, good in Indian languages |
-| `google/gemma-4-31b-it` | Strong in Indian languages, but slow on the free tier |
-| `mistralai/mistral-large-2-instruct` | Reliable all-rounder |
-
-Any other chat model ID from build.nvidia.com can be entered too.
-
-**Other providers.** In **AI settings**, pick a provider, paste its key and select **Save and use**. TatvaX picks a model the key can use, or select **Load available models** to choose one. Keys can also come from environment variables: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `XAI_API_KEY` and `TATVAX_CUSTOM_API_KEY`. Ollama needs no key.
-
-Free tiers are meant for prototyping and are rate limited (NVIDIA allows about 40 requests a minute). When a limit is hit, or the key is wrong, students automatically get answers from the study notes instead of an error.
-
-Without a key, TatvaX runs in **notes mode**: answers come from the study notes through search and are translated with free public translation services, and assessments come from the built-in question bank. The status indicator in the top bar shows which mode is active.
 
 ---
 
-## Development
+## Environment Variables Reference
 
-Run the API and the React dev server side by side:
+All variables are optional and can be placed in a `.env` file (see [`.env.example`](.env.example)):
 
-```bash
-python run.py                    # Flask API on :5000
-cd frontend && npm run dev       # React with hot reload on :5173 (proxies /api to :5000)
+| Variable | Default | Description |
+|---|---|---|
+| `NVIDIA_API_KEY` | `""` | Default NVIDIA API key (`nvapi-...`). Keys saved in the Teacher Console take priority. |
+| `TATVAX_MODEL` | `nvidia/nemotron-3-super-120b-a12b` | Default NVIDIA model ID. |
+| `TATVAX_AI` | `on` | Set to `off` (`0`/`false`/`no`) to disable all AI providers (Notes Mode only). |
+| `GEMINI_API_KEY` / `GOOGLE_API_KEY` | `""` | Optional environment key for Google Gemini. |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `XAI_API_KEY`, `TATVAX_CUSTOM_API_KEY` | `""` | Optional environment keys for each respective AI provider. |
+| `TATVAX_SECRET_KEY` | *(auto-generated)* | Flask session signing secret. Auto-generated into `instance/secret_key` if unset. |
+| `TATVAX_TEACHER_CODE` | `""` | Optional invite code allowing new registrants to receive the `Teacher` role. |
+| `TATVAX_SECURE_COOKIES` | `0` | Set to `1` in production over HTTPS (`SESSION_COOKIE_SECURE`). |
+| `TATVAX_BEHIND_PROXY` | `0` | Set to `1` behind Nginx / load balancer to enable Werkzeug `ProxyFix`. |
+| `TATVAX_INSTANCE_DIR` | `instance/` | Directory for SQLite DB, secret key, and LAN TLS certs. |
+| `TATVAX_DATABASE` | `instance/tatvax.db` | Path to the SQLite database file. |
+| `TATVAX_CONTENT_DIR` | `content/` | Directory containing bundled Markdown notes and JSON quiz banks. |
+| `TATVAX_FRONTEND_DIST` | `frontend/dist/` | Path to the built React bundle served by Flask. |
+| `TATVAX_HOST` | `127.0.0.1` (`0.0.0.0` with `--lan`) | Bind address for `run.py`. |
+| `PORT` / `TATVAX_PORT` | `5000` | Listening port (`PORT` takes precedence over `TATVAX_PORT`). |
+| `TATVAX_DEBUG` | `0` | Enables Flask debug reloader (plain HTTP only). |
+| `TATVAX_LAN` | `0` | Equivalent to `python run.py --lan`. |
+| `TATVAX_HTTPS` | `on` (with `--lan`) | Set to `off` to disable self-signed HTTPS in LAN mode. |
+| `TATVAX_DEMO` | `0` | Enables `--demo` mode and `/api/demo/*` endpoints. **Never enable in production.** |
+| `TATVAX_CHAT_RATE_LIMIT` | `20` | Max chat requests per minute per learner. |
+| `TATVAX_SHARED_RATE_LIMIT` | `0` | Set to `1` to store sliding-window rate limits in SQLite for multi-worker deployments. |
+| `TATVAX_UTC_OFFSET_MINUTES` | `330` | School timezone offset in minutes from UTC (`330` = India IST). Controls streaks, daily goals, and due dates. |
+| `TATVAX_WEB_TRANSLATION` | `on` | Set to `off` to prevent sending text to Google Translate / MyMemory when no AI provider is active. |
+| `TATVAX_WEB_SPEECH` | `on` | Set to `off` to disable `/api/stt` forwarding recordings to Google's speech endpoint. |
+
+---
+
+## Database Schema & Storage
+
+Defined in `tatvax/db.py`. Connections enable `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA busy_timeout = 15000`. In-place schema upgrades run automatically on boot via `MIGRATIONS`.
+
+| Table | Purpose | Key Columns |
+|---|---|---|
+| `users` | Guests, students, and staff accounts | `id`, `name`, `email` (UNIQUE), `password_hash`, `role` (cached `student`/`teacher`), `is_guest`, `language`, `grade` (1–12), `theme`, `leaderboard`, `xp`, `daily_goal`, `avatar_color`, `answer_style` |
+| `conversations` | Chat threads per user | `id`, `user_id`, `mode` (`subject`/`helpdesk`), `subject`, `title`, `created_at`, `updated_at` |
+| `messages` | Individual user/assistant turns | `id`, `conversation_id`, `role`, `content`, `api_content`, `language`, `engine` (`ai`/`library`), `suggestions` (JSON) |
+| `quizzes` | Assessment instances & results | `id`, `user_id`, `subject`, `subjects_json`, `topic`, `language`, `difficulty`, `mode`, `time_limit`, `duration_s`, `assignment_id`, `questions_json`, `answers_json`, `score`, `total`, `engine`, `completed_at` |
+| `activity` | Daily learning counts per user | `(user_id, day)` PK, `questions`, `quizzes` |
+| `question_log` | Analytics log of student questions | `id`, `user_id`, `mode`, `subject`, `language`, `created_at` |
+| `xp_events` | Immutable XP ledger | `id`, `user_id`, `reason`, `points`, `created_at` |
+| `badges` | Unlocked achievements | `(user_id, badge)` PK, `earned_at` |
+| `feedback` | Private user/parent feedback | `id`, `user_id`, `rating` (1–5), `name`, `email`, `message`, `page`, `created_at` |
+| `todos` | Personal study tasks | `id`, `user_id`, `title`, `notes`, `done`, `priority`, `due_date`, `subject`, `tags` (JSON), `subtasks` (JSON), `link`, `position`, `completed_at` |
+| `review_cards` | Spaced repetition Leitner cards | `id`, `user_id`, `fingerprint`, `subject`, `card_json`, `box` (0–5), `due`, `reviews`, `lapses`, `reviewed_at` |
+| `assignments` | Teacher-assigned quizzes & readings | `id`, `teacher_id`, `title`, `instructions`, `kind` (`quiz`/`reading`), `subjects_json`, `topic`, `grade`, `mode`, `difficulty`, `language`, `questions_json`, `engine`, `due_date`, `archived` |
+| `assignment_done` | Student reading assignment completions | `(assignment_id, user_id)` PK, `completed_at` |
+| `notes_read` | Cross-device read chapter marks | `(user_id, slug, chapter)` PK, `read_at` |
+| `roles` | Ranked RBAC role definitions | `id`, `key` (UNIQUE for built-ins), `name`, `color`, `position`, `permissions` (JSON) |
+| `user_roles` | Role assignments beyond base role | `(user_id, role_id)` PK, `assigned_at`, `assigned_by` |
+| `settings` | Server key-value store (AI keys, flags) | `key` PK, `value`, `updated_at` |
+| `documents` | Study notes & school info CMS | `id`, `slug` (UNIQUE), `kind`, `title`, `description`, `icon`, `color`, `position`, `body`, `updated_at`, `updated_by` |
+| `rate_hits` *(optional)* | Multi-worker rate limiter table | `key`, `at` (created when `TATVAX_SHARED_RATE_LIMIT=1`) |
+
+---
+
+## Project Structure & Backend Modules
+
+```text
+TatvaX-AI-PROTOTYPE/
+├── run.py                      # Local/LAN/Demo CLI entry point & Gunicorn WSGI target (run:app)
+├── Procfile                    # Production Gunicorn gthread command
+├── runtime.txt                 # Python 3.12.7 runtime pin
+├── requirements.txt            # Production Python dependencies
+├── requirements-dev.txt        # Test dependencies (pytest)
+├── pytest.ini                  # Pytest configuration
+├── .env.example                # Environment variable template
+├── .github/workflows/ci.yml    # GitHub Actions CI (Python 3.11/3.13 + Node 20 build)
+├── tatvax/                     # Flask backend package (25 modules)
+│   ├── __init__.py             # App factory, CSP & security headers, AI settings sync, SPA serving
+│   ├── config.py               # Environment parsing, atomic secret key persistence
+│   ├── db.py                   # SQLite WAL connection, 18-table schema, school clock, migrations
+│   ├── ai.py                   # 12 AI providers, streaming, JSON parsing, vision routing, ThinkFilter
+│   ├── tutor.py                # TatvAI chat orchestrator (AI grounded in notes vs offline fallback)
+│   ├── staff.py                # Teacher/Principal persona, RBAC-scoped school_data, offline staff intents
+│   ├── memory.py               # Follow-up resolution, cross-session recall, meta-questions
+│   ├── followups.py            # @@FOLLOWUPS@@ stream splitter & notes-based follow-up generator
+│   ├── knowledge.py            # Markdown seeding, Indic-safe tokenizer, BM25 LibraryIndex
+│   ├── quiz.py                 # Multi-subject assessments (parallel AI batches / offline bank)
+│   ├── review.py               # 6-box Leitner spaced repetition & mistake backfill
+│   ├── assignments.py          # Student & Teacher assignment blueprints
+│   ├── todos.py                # Study to-do list blueprint (CRUD, reorder, duplicate, bulk)
+│   ├── gamification.py         # XP, level curve, streaks, daily goals, 13 badges, weekly leaderboard
+│   ├── reports.py              # 30-day student progress report aggregation
+│   ├── languages.py            # 16 Indian languages & script-based language detection
+│   ├── translation.py          # AI -> Google gtx -> MyMemory translation with batching
+│   ├── speech.py               # In-memory gTTS synthesis, Indic-safe text cleaner, Google STT
+│   ├── users.py                # Guest profiles, auth, guest-to-account merge, profile settings
+│   ├── roles.py                # Discord-style hierarchical RBAC & permission decorators
+│   ├── security.py             # JSON-only CSRF hook, in-memory & SQLite sliding-window RateLimiter
+│   ├── api.py                  # Core student API blueprint (/api/*)
+│   ├── admin.py                # Teacher Console blueprint (/api/admin/*: analytics, CMS, AI settings)
+│   ├── network.py              # LAN IPv4 discovery, QR SVG/terminal, self-signed TLS, dual HTTP/HTTPS server
+│   └── demo.py                 # Sunrise Public School generator & --demo persona switcher
+├── frontend/                   # React 18 + Vite 6 SPA
+│   ├── index.html              # Entry HTML with external CSP-safe theme-boot.js
+│   ├── vite.config.js          # Vite config & /api proxy to :5000
+│   ├── public/                 # manifest.webmanifest, sw.js (PWA), theme-boot.js, icons/
+│   └── src/
+│       ├── main.jsx            # Font & CSS imports, applyPrefs(), SW registration
+│       ├── App.jsx             # Route table, React.lazy code splitting, idle pre-warming
+│       ├── context/            # AppContext.jsx (bootstrap, i18n, theme transitions, celebrations, toasts)
+│       ├── pages/              # 17 page modules (Overview, Subjects, Chat, Assessments, Print, Teacher, ...)
+│       ├── components/         # 13 UI & layout components (Shell, MobileNav, DemoBar, Charts, Settings, ...)
+│       ├── lib/                # 17 utilities (api, i18n, markdown, voice, mobile, transliterate, photo, ...)
+│       └── styles/             # 8 CSS files (tokens, app, experience, v251, v26, settings, mobile, print)
+├── content/
+│   ├── subjects/*.md           # Bundled Mathematics, Science, English, Social Studies notes
+│   ├── helpdesk/school-faq.md  # Bundled School Information document
+│   └── quizzes/*.json          # 57-question offline MCQ bank
+└── tests/                      # 13 pytest suites (184 tests) + offline conftest.py
 ```
 
-Run the tests:
+---
+
+## Complete API Reference
+
+All endpoints are rooted at `/api`. All `POST` requests **must** send `Content-Type: application/json` (otherwise `415 Unsupported Media Type`), and all `/api/*` responses include `Cache-Control: no-store`.
+
+### System & Bootstrap
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/health` | Health check (`{"status": "ok", "ai": bool}`). |
+| `GET` | `/api/bootstrap` | Initial app config (version, AI status/model, 16 languages, subjects, helpdesk, TTS languages, school clock, base permissions, demo/LAN flags) and current user. |
+
+### Chat & Conversations
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/chat` | Stream TatvAI reply as `application/x-ndjson`. Body: `{message, mode, subject, language, conversation_id?, image?}`. Events: `start`, `delta`, `replace`, `done`, `error`. Rate limit: `CHAT_RATE_LIMIT`/min. |
+| `GET` | `/api/conversations` | List up to 50 recent conversations (optional `?mode=` & `?subject=` filters). |
+| `GET` | `/api/conversations/<id>` | Fetch conversation metadata and ordered messages with follow-up suggestions. |
+| `POST` | `/api/conversations/<id>/rewind` | Delete a question (`message_id`) and all subsequent turns to support editing/re-asking. |
+| `DELETE` | `/api/conversations` | Clear all chat history for the current user (keeps XP, progress, and review deck). |
+| `DELETE` | `/api/conversations/<id>` | Delete a single conversation. |
+
+### Assessments
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/quiz` | Generate an assessment (`subjects`, `topic`, `count` 3–30, `difficulty`, `language`, `mode`). Rate limit: 6/min. |
+| `GET` | `/api/quizzes` | List user's assessment history. |
+| `GET` | `/api/quiz/<id>` | Get assessment details (omits answer keys for unfinished exams/timed tests). |
+| `POST` | `/api/quiz/<id>/answer` | Submit a single answer in practice mode (`index`, `choice`, `duration_s?`). |
+| `POST` | `/api/quiz/<id>/submit` | Bulk-submit and grade an exam/timed assessment (`answers`, `duration_s?`). |
+| `POST` | `/api/quiz/<id>/retry` | Create a new practice quiz from the mistakes of a finished assessment. |
+| `POST` | `/api/quiz/<id>/retake` | Create a reshuffled retake of a past assessment. |
+| `DELETE` | `/api/quiz/<id>` | Delete a non-assignment assessment (`409` for assignment attempts). |
+
+### Subjects, Library & Search
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/subjects/overview` | Per-subject chapters, topic counts, user questions, assessment averages, and chapters read. |
+| `GET` | `/api/library` | List all subject and helpdesk documents (metadata). |
+| `GET` | `/api/library/<slug>` | Fetch full Markdown body and metadata for a document. |
+| `GET` | `/api/library/<slug>/read` | Get list of chapter IDs (`["ch-0", ...]`) marked as read by the user. |
+| `PUT` | `/api/library/<slug>/read` | Replace read chapter IDs for a document. |
+| `GET` | `/api/search?q=&subject=` | BM25 full-text search across study notes (up to 8 results). |
+
+### Spaced Repetition Review Deck
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/review` | Get up to 20 due cards (optional `?subject=`) and Leitner box summary. |
+| `GET` | `/api/review/all` | List all cards in the user's review deck. |
+| `POST` | `/api/review/<id>` | Answer a review card (`choice` 0–3); updates Leitner box, due date, and awards XP. |
+| `DELETE` | `/api/review/<id>` | Remove a card from the review deck. |
+
+### Assignments (Student & Teacher)
+| Method | Endpoint | Permission | Description |
+|---|---|---|---|
+| `GET` | `/api/assignments` | Signed-in | List active assignments for the student's class (or all classes) with status & overdue flag. |
+| `POST` | `/api/assignments/<id>/start` | `take_assessments` | Start or resume an assessment assignment. |
+| `POST` | `/api/assignments/<id>/done` | Signed-in | Mark a reading assignment done/undone (`{done: bool}`). |
+| `GET` | `/api/admin/assignments` | `manage_assignments` | List all assignments with class completion counts and averages. |
+| `POST` | `/api/admin/assignments` | `manage_assignments` | Create a quiz or reading assignment. |
+| `GET` | `/api/admin/assignments/<id>` | `manage_assignments` | View per-student progress, first-try scores, and question preview. |
+| `PATCH` | `/api/admin/assignments/<id>` | `manage_assignments` | Update `due_date` or `archived` state. |
+| `DELETE` | `/api/admin/assignments/<id>` | `manage_assignments` | Delete an assignment (detaches existing student quiz attempts). |
+
+### To-Do Planner
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/todos` | List all tasks ordered by completion, manual position, and recency. |
+| `GET` | `/api/todos/summary` | Counts of open, due-today, and overdue tasks plus next 5 items (for reminders). |
+| `POST` | `/api/todos` | Create a task (max 500 per user). |
+| `PATCH` | `/api/todos/<id>` | Update task fields (`title`, `notes`, `priority`, `due_date`, `subject`, `tags`, `subtasks`, `link`, `done`, `position`). |
+| `DELETE` | `/api/todos/<id>` | Delete a task. |
+| `POST` | `/api/todos/<id>/duplicate` | Duplicate a task (respects 500-task limit). |
+| `POST` | `/api/todos/reorder` | Persist drag-and-drop order (`{ids: [...]}`). |
+| `POST` | `/api/todos/bulk` | Bulk action (`complete`, `reopen`, `delete`, `clear_completed`). |
+
+### Progress, Reports & Feedback
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/progress` | Level, XP, streaks, daily goal, 14-day activity, subject counts, recent quizzes, badges, and rank. |
+| `GET` | `/api/leaderboard` | Weekly top 10 student leaderboard (requires active session). |
+| `GET` | `/api/report` | 30-day progress report for the current learner. |
+| `GET` | `/api/admin/students/<id>/report` | 30-day progress report for any registered student (`view_students`). |
+| `POST` | `/api/feedback` | Submit private feedback (`message`, optional `rating` 1–5, `name`, `email`, `page`). Rate limit: 5/min. |
+
+### Language & Speech Tools
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/translate` | Translate up to 3,000 chars (`text`, `source`, `target`). Requires `use_translator`. Rate limit: 20/min. |
+| `POST` | `/api/stt` | Transcribe base64 16 kHz 16-bit mono PCM (up to 20 s) in `language`. Rate limit: 20/min. |
+| `POST` | `/api/tts` | Synthesize MP3 audio (`audio/mpeg`) via gTTS for `text` in `language`. Rate limit: 30/min. |
+
+### Authentication & Profile
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Upgrade guest profile in place (`name`, `email`, `password` >= 8 chars, optional `teacher_code`). Rate limit: 10/min per IP. |
+| `POST` | `/api/auth/login` | Sign in and merge guest progress into the account. Rate limit: 10/min per IP. |
+| `POST` | `/api/auth/logout` | Clear server session cookie. |
+| `GET` | `/api/me` | Return current user profile, RBAC permissions, roles, persona, and level info. |
+| `PATCH` | `/api/me` | Update `name`, `language`, `grade`, `theme`, `leaderboard`, `avatar_color`, `answer_style`, `daily_goal`. |
+| `POST` | `/api/me/password` | Change password for signed-in non-guest accounts (`current`, `new`). |
+
+### Teacher Console, AI Settings & RBAC (`/api/admin/*`)
+| Method | Endpoint | Permission | Description |
+|---|---|---|---|
+| `GET` | `/api/admin/overview` | `view_analytics` | School KPIs, 14-day question trend, subject/language breakdown, subject quiz averages. |
+| `GET` | `/api/admin/students` | `view_students` | Registered student table (up to 500) with level, XP, questions, quizzes, average, last active. |
+| `GET` | `/api/admin/feedback` | `view_feedback` | Latest 200 feedback entries. |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/documents[/<slug>]` | `manage_content` | Full CRUD for subject notes and school information Markdown documents. |
+| `GET` / `PUT` | `/api/admin/ai` | `manage_ai` | Get status of all 12 providers; save API key, model, base URL, and active provider. |
+| `GET` | `/api/admin/ai/key` | `manage_ai` | Reveal a console-saved API key (environment-set keys are never disclosed). |
+| `GET` | `/api/admin/ai/models` | `manage_ai` | Query a provider's live model catalog (filtered to chat-capable models). |
+| `POST` | `/api/admin/ai/test` | `manage_ai` | Test a provider's connection and measure latency without switching the active provider. |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/admin/roles[/<id>]` | `manage_roles` | List, create (max 50), edit, and delete roles below actor's rank. |
+| `POST` | `/api/admin/roles/<id>/move` | `manage_roles` | Move a role `up` or `down` in the hierarchy. |
+| `GET` | `/api/admin/members` | `manage_roles` | List registered members (searchable via `?q=`) with roles and `manageable` flags. |
+| `PUT` | `/api/admin/members/<uid>/roles` | `manage_roles` | Update a lower-ranked member's assigned `role_ids`. |
+| `POST` | `/api/admin/owner/transfer` | Owner only | Transfer ownership to another registered user (password-confirmed). |
+
+### LAN Network & Demo Mode
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/network` | LAN URLs (`urls`, `plain_urls`), HTTPS status, and QR availability (active with `--lan`). |
+| `GET` | `/api/network/qr.svg?url=` | Render crisp SVG QR code (strictly restricted to this server's own LAN URLs). |
+| `GET` | `/api/demo` | List demo personas and guided tour links (`404` outside `--demo`). |
+| `POST` | `/api/demo/switch` | Passwordless switch to a demo persona (`404` outside `--demo`). |
+
+---
+
+## Frontend Architecture & Design System
+
+### Client-Side Routing & Code Splitting (`frontend/src/App.jsx`)
+
+- **Eager chunks**: `Shell`, `Overview`, `NotFound` (~268 KB initial load).
+- **Lazy chunks (`React.lazy`)**: All other 14 pages plus `MarkdownView.jsx` (KaTeX + Marked + DOMPurify). On `window.load`, `requestIdleCallback` pre-warms key chunks in the background so navigation is instant and cached by the Service Worker.
+- **Routes**:
+  - **Main Shell**: `/`, `/subjects`, `/learn/:slug[/:conversationId]`, `/tatvai[/:conversationId]` (with `/helpdesk` redirect), `/assessments[/:slug]`, `/assessments/history`, `/assessments/review/:id`, `/notes[/:slug]`, `/progress`, `/translate` (`Ctrl+K` / `Cmd+K`), `/todos`, `/review`, `/assignments`, `/teacher[/:tab[/:slug]]`.
+  - **Standalone Print Shell**: `/print/notes/:slug`, `/print/assessment/:id`, `/print/report`, `/print/student/:id`.
+
+### Bespoke Design System (`frontend/src/styles/`)
+
+Built without external CSS frameworks or component libraries:
+
+- **Typography** (100% self-hosted via `@fontsource` for offline reliability):
+  - Display: **Source Serif 4**
+  - Interface: **IBM Plex Sans** + **IBM Plex Sans Devanagari** (with `Nirmala UI` / `Noto Sans` fallback)
+  - Data & Labels: **IBM Plex Mono**
+- **5 Accessible Themes (`tokens.css`)**:
+  - `system` (follows OS `prefers-color-scheme`)
+  - `light` (warm paper `#f5f3ee`, ink `#15191e`, peacock teal `#0f5a57`, turmeric accent `#b7791f`)
+  - `dark` (slate `#0f1214`, `#5fb3a8` primary)
+  - `warm` (low-glare `#f3ecdf` paper, `#7a3e12` primary)
+  - `contrast` (pure `#ffffff` / `#000000` with 3 px focus outlines)
+  - Theme switches animate smoothly via the View Transitions API (`document.startViewTransition`) and load before first paint via CSP-safe `/theme-boot.js`.
+- **Flat Visual Language**: Hairline rules, tight 4–6 px radii, no gradients, custom flat SVG `SubjectArt` illustrations, and custom accessible SVG `Charts` (`ColumnChart`, `BarList`, `Ring`) with screen-reader `.sr-only` data tables.
+- **Accessibility**: Skip link, keyboard-focusable charts, 4 text-size presets (`small` 0.92× to `larger` 1.22×), `prefers-reduced-motion` + manual toggle, `forced-colors` support, and `dir="auto"` for Urdu RTL.
+
+---
+
+## Security & Privacy Model
+
+- **Content Security Policy & Security Headers (`tatvax/__init__.py`)**:
+  - `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`
+  - `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy: microphone=(self), camera=(), geolocation=()`.
+- **CSRF Defence (`tatvax/security.py`)**:
+  - Session cookies use `HttpOnly`, `SameSite=Lax` (and `Secure` when `TATVAX_SECURE_COOKIES=1`).
+  - `require_json_for_writes()` rejects any non-JSON `POST` to `/api/*` with `415`. Combined with no permissive CORS preflights, cross-origin writes are blocked without token synchronization issues.
+- **Rate Limiting**: Sliding-window per-user / per-IP limits on chat (`20/min`), assessments (`6/min`), auth (`10/min`), translation (`20/min`), STT (`20/min`), TTS (`30/min`), and feedback (`5/min`). Supports SQLite-backed cross-worker enforcement via `TATVAX_SHARED_RATE_LIMIT=1`.
+- **SSRF Protection**: Custom AI server URLs in `admin.py` block link-local, multicast, unspecified, and cloud metadata hostnames (`metadata.google.internal`, `169.254.169.254`, etc.) while still permitting local Ollama and private LAN servers.
+- **API Key Hygiene**: Keys configured via server environment variables can never be revealed via `/api/admin/ai/key`. Console-saved keys live strictly in SQLite and return only masked hints (`nvapi-…xxxx`) unless explicitly revealed by a `manage_ai` user.
+- **Shared-Computer Privacy (`frontend/src/lib/session.js`)**: Signing out or switching registered accounts clears personal `localStorage` data (translation history, quiz drafts, reminders) and purges personal `/api/*` responses from Service Worker Cache Storage while retaining shared `/api/library` notes.
+- **Markdown & Math Sanitization**: All AI and CMS Markdown passes through `DOMPurify.sanitize()` with KaTeX rendered using `trust: false`.
+
+---
+
+## Testing & CI/CD
+
+### Running Tests Locally
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
 ```
 
-### Project structure
+All **184 automated tests** run completely offline in isolated temporary SQLite databases (`tests/conftest.py` resets rate limits and stubs network translation):
 
-```
-TatvaX/
-├── run.py                  # entry point (python run.py, or gunicorn run:app)
-├── tatvax/                 # Flask backend
-│   ├── __init__.py         # app factory, security headers, serves the React build
-│   ├── config.py           # settings from environment variables
-│   ├── db.py               # SQLite schema
-│   ├── ai.py               # AI providers (NVIDIA, Gemini, OpenAI, Claude, ...): streaming, JSON, fallbacks
-│   ├── tutor.py            # TatvAI's answers: AI grounded in notes, or offline search
-│   ├── staff.py            # TatvAI for teachers and principals: their brief, school data, offline answers
-│   ├── knowledge.py        # content library + BM25 search
-│   ├── quiz.py             # assessments (AI-generated or question bank)
-│   ├── gamification.py     # XP, levels, streaks, achievements, leaderboard
-│   ├── translation.py      # AI, then Google and MyMemory fallbacks
-│   ├── speech.py           # in-memory text-to-speech
-│   ├── languages.py        # 16 languages + script detection
-│   ├── users.py            # accounts and settings
-│   ├── api.py              # student API
-│   ├── admin.py            # teacher API
-│   ├── todos.py            # to-do list API
-│   ├── review.py           # review deck (spaced repetition)
-│   ├── assignments.py      # work teachers set for a class
-│   ├── reports.py          # progress reports
-│   ├── network.py          # phones on the same Wi-Fi: addresses, QR codes, certificate, http+https on one port
-│   └── security.py         # CSRF guard, rate limiting, roles
-├── frontend/               # React 18 + Vite
-│   ├── src/pages/          # Overview, Subjects, Chat, Assessments, Notes, To-dos, Teacher, print exports
-│   ├── src/components/     # Shell, charts, dialogs, UI primitives
-│   ├── src/lib/            # API client, i18n, Markdown + KaTeX, voice, mobile (gestures, vibration, install)
-│   ├── src/styles/         # design tokens and components
-│   └── public/             # service worker, manifest, icons
-├── content/
-│   ├── subjects/*.md       # study notes (seed the database on first run)
-│   ├── helpdesk/*.md       # school information
-│   └── quizzes/*.json      # offline question bank
-└── tests/
-```
+| Test Suite | Tests | Focus Area |
+|---|---:|---|
+| `tests/test_accounts.py` | 12 | Registration, owner promotion, teacher code, guest merge, settings, console authz |
+| `tests/test_api.py` | 16 | Bootstrap, NDJSON streaming, CSRF enforcement, rate limits, library, feedback, CSP |
+| `tests/test_companion.py` | 16 | Student vs. teacher/leader personas, RBAC-scoped school data, offline staff intents |
+| `tests/test_demo.py` | 6 | Sunrise Public School build, role ladder, data consistency, `--demo` switcher guard |
+| `tests/test_features.py` | 12 | Follow-up stream splitter, multi-subject/exam/timed quizzes, daily goals, badges |
+| `tests/test_memory.py` | 12 | Follow-up topic retention, "tell me more", meta-questions, cross-session recall |
+| `tests/test_roles.py` | 11 | Discord-style RBAC hierarchy, permission delegation rules, ownership transfer |
+| `tests/test_settings.py` | 7 | Profile colors, answer length styles, warm theme, password change, chat clearing |
+| `tests/test_units.py` | 13 | Language detection, Indic tokenizer, BM25, matra-safe TTS cleaning, `<think>` filter |
+| `tests/test_v251.py` | 13 | To-dos, assessment history/retake, 12-provider AI switching, conversation rewind |
+| `tests/test_v26.py` | 14 | Leitner review deck, assignments, progress reports, photo questions, 16 languages, shared rate limit |
+| `tests/test_v261.py` | 34 | Regression suite: photo prep, stream abort, exam fairness, SSRF blocking, multi-worker sync |
+| `tests/test_v28.py` | 18 | LAN discovery, QR SVG/terminal, self-signed TLS, dual HTTP/HTTPS server, `/api/stt` |
+| **Total** | **184** | |
 
-### Design system
+### Continuous Integration (`.github/workflows/ci.yml`)
 
-The interface uses its own design language rather than a component kit:
-- **Type**: Source Serif 4 for display headings, IBM Plex Sans (with Plex Sans Devanagari) for the interface, and IBM Plex Mono for labels and data. All fonts are self-hosted.
-- **Colour**: ink and paper neutrals, a deep peacock teal as the primary colour, and a single turmeric accent that marks the current item.
-- **Surfaces**: flat, with hairline rules, tight 4–6 px corners and no gradients.
-- **Themes**: System, Light, Dark, Warm (low glare) and High contrast. Chart colours are validated for contrast in each theme.
+Every push and pull request runs two parallel GitHub Actions jobs:
+1. **Backend tests**: Matrix on **Python 3.11** and **Python 3.13** (`pip install -r requirements-dev.txt && pytest -q` with `PYTHONUTF8=1`).
+2. **Frontend build**: **Node.js 20** (`npm ci && npm run build` in `frontend/`).
 
 ---
 
-## API overview
+## Production Deployment
 
-All endpoints are under `/api`. Writes must be JSON.
+TatvaX ships with a [`Procfile`](Procfile) configured for threaded Gunicorn workers (required for streaming NDJSON responses):
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/bootstrap` | Languages, subjects, AI status, current user |
-| POST | `/chat` | Ask a question; streams NDJSON events (`start`, `delta`, `replace`, `done`) |
-| GET/DELETE | `/conversations[/<id>]`, POST `/conversations/<id>/rewind` | Session history, editing a question |
-| POST | `/quiz`, `/quiz/<id>/answer`, `/quiz/<id>/submit`, `/quiz/<id>/retry`, `/quiz/<id>/retake` | Assessments |
-| GET/DELETE | `/quizzes`, `/quiz/<id>` | Assessment history and review |
-| GET/POST/PATCH/DELETE | `/todos[/<id>]`, POST `/todos/reorder`, `/todos/bulk`, `/todos/<id>/duplicate` | To-do list |
-| GET | `/subjects/overview` | Per-subject facts for the Subjects page |
-| GET/POST/DELETE | `/review`, `/review/all`, `/review/<id>` | Review deck: due cards, answer a card, remove a card |
-| GET/POST | `/assignments`, `/assignments/<id>/start`, `/assignments/<id>/done` | A student's assignments |
-| GET/POST/PATCH/DELETE | `/admin/assignments[/<id>]` | Setting assignments and following progress |
-| GET | `/report`, `/admin/students/<id>/report` | Progress reports |
-| GET | `/todos/summary` | To-dos due today or overdue, for reminders |
-| GET | `/progress`, `/leaderboard` | Progress and gamification |
-| GET | `/library[/<slug>]`, `/search?q=` | Study notes |
-| POST | `/translate`, `/tts` | Translation and speech |
-| POST | `/auth/register`, `/auth/login`, `/auth/logout` | Accounts |
-| GET/PATCH | `/me` | Profile and settings |
-| POST | `/feedback` | Feedback |
-| GET | `/admin/overview`, `/admin/students`, `/admin/feedback` | Teacher analytics |
-| GET/POST/PUT/DELETE | `/admin/documents[/<slug>]` | Content editor |
-| GET/PUT | `/admin/ai`, GET `/admin/ai/models`, `/admin/ai/key`, POST `/admin/ai/test` | AI providers, keys, models and connection test |
+```bash
+# Build
+pip install -r requirements.txt && cd frontend && npm ci && npm run build
+
+# Start
+gunicorn "run:app" --worker-class gthread --threads 8 --timeout 180 --bind 0.0.0.0:${PORT:-8000}
+```
+
+**Production checklist**:
+1. Set `TATVAX_SECRET_KEY` to a strong random value.
+2. Set `TATVAX_SECURE_COOKIES=1` when serving behind HTTPS and `TATVAX_BEHIND_PROXY=1` behind a reverse proxy (Nginx, Caddy, Render, Railway, etc.).
+3. Mount a **private persistent disk** at `instance/` (stores `tatvax.db`, including console-saved AI keys).
+4. If running multiple worker processes (`-w 2` or higher), set `TATVAX_SHARED_RATE_LIMIT=1`.
+5. Set `TATVAX_UTC_OFFSET_MINUTES` if deploying outside India (default `330`).
+6. Ensure `TATVAX_DEMO` is **not** set.
 
 ---
 
-## Deployment
+## Version History (v1 to v2.8)
 
-The `Procfile` runs gunicorn with threads, which streaming answers need:
-
-```
-build:  pip install -r requirements.txt && cd frontend && npm ci && npm run build
-start:  gunicorn "run:app" --worker-class gthread --threads 8 --timeout 180
-```
-
-Set `TATVAX_SECRET_KEY`, `TATVAX_SECURE_COOKIES=1` (on HTTPS) and `TATVAX_BEHIND_PROXY=1` (behind a proxy), and give the server a persistent disk for `instance/`. That folder holds the SQLite database, including any AI keys saved from the console, so keep it private. Rate limits are kept in memory by default; if you run several worker processes (for example `gunicorn -w 4`), set `TATVAX_SHARED_RATE_LIMIT=1` so they share limits through the database. Set `TATVAX_UTC_OFFSET_MINUTES` if the school is outside India.
+| Version | Major Highlights |
+|---|---|
+| **v2.8** | Role-aware **TatvAI AI Companion** (Student Tutor vs. Teacher & Principal Staff Assistant with RBAC-scoped school data and offline staff intents); **Phone-first mobile UX** (bottom tab bar, swipe gestures, keyboard-aware chat, Android haptics, Wake Lock, Web Share); **LAN mode (`--lan`)** with dual HTTP/HTTPS on one port, auto-generated TLS cert, and QR codes; **server-side STT (`/api/stt`)** for Brave/Firefox. |
+| **v2.7** | **Discord-style hierarchical RBAC** (`Owner > Admin > Teacher > ... > Student`, 12 granular permissions, ownership transfer); **Demo school (`--demo`)** with Sunrise Public School and 6 one-click personas. |
+| **v2.6.1** | Security & fairness hardening (34 regression tests): photo prep CSP fix, `anthropic` dependency, stream-abort persistence, resumable assessments, anti-peek/anti-XP-farming guards, shared-computer sign-out scrub, SSRF protection, Indic search & Marathi disambiguation, multi-worker AI/secret sync, React Router 7 & Vite 6 upgrades. |
+| **v2.6** | **Leitner Review Deck**, **Class Assignments**, **Printable PDF Progress Reports**, **Photo Questions** (with NVIDIA vision routing), **16 languages** (+Nepali, Sanskrit, Konkani), lazy code splitting (703 KB → 268 KB), undoable deletes, school timezone, shared rate limiting, GitHub Actions CI. |
+| **v2.5.1** | **12 AI Providers** with adaptive options and live model loading, faster streaming (`enable_thinking: False` + parallel quiz batches), TatvAI rebrand, bespoke SubjectArt illustrations, full To-Do planner, prompt edit/rewind, assessment history & PDF exports. |
+| **v2.0** | Complete rewrite from v1 prototype: Flask + SQLite + React 18 + Vite, NVIDIA AI integration + BM25 offline search, browser voice + in-memory gTTS, accounts & gamification, interactive assessments, Teacher Console & Markdown CMS, strict CSP & CSRF protection. |
+| **v1.0** | Initial keyword-matching prototype in 8 languages ([demo video](https://youtu.be/hqo_TAZh0ls)). |
 
 ---
 
-## Known limitations
+## Known Limitations
 
-- TatvaX stores data in SQLite, which comfortably serves one school on one server. A multi-school deployment would need a move to a database server such as PostgreSQL, which is not built in yet.
-- Photos are sent to the AI provider to be answered and are not stored. With NVIDIA, Gemini, OpenAI or Claude they work out of the box; other providers need a model that accepts images.
-- Nepali, Sanskrit and Konkani have the main screens translated; voice input for Sanskrit and Konkani depends on the browser.
-
-- Voice *input* uses the browser's Web Speech API in Chrome and Edge. In other browsers (Brave, Firefox) the recording goes through the server to Google's free speech service, which needs an internet connection and can be rate limited. On a phone, voice input needs the https address (the one-time certificate warning). Read-aloud falls back to server-generated audio when the device has no voice for a language; Odia and Assamese only work on devices that provide their own voice.
-- The interface is fully translated into English. The other 12 languages cover the main screens and fall back to English for the rest; review by native speakers is welcome. AI answers are fully in the chosen language.
-- Notes mode translates with free public endpoints, which can be rate limited.
+- **Single-school SQLite architecture**: SQLite in WAL mode comfortably serves a single school on one server; multi-school horizontal scaling would require migrating to PostgreSQL.
+- **Vision model support**: Attached photos are never stored and require an AI provider/model that accepts images (automatic on NVIDIA, Gemini, OpenAI, and Claude; other providers require selecting a vision-capable model).
+- **Voice & browser support**: Browser Web Speech works natively in Chrome/Edge; Brave/Firefox rely on server-side `/api/stt` (requires internet access and can be rate-limited). On phones, microphone access requires the `https://` LAN URL. Server-side `gTTS` read-aloud supports most of the 16 languages, while Odia and Assamese rely on device-provided voices.
+- **UI localization depth**: English is 100% translated; the other 15 languages cover all core screens and fall back to English for secondary copy (native speaker contributions are welcome). AI answers are always generated fully in the selected language.
+- **Public translation fallbacks**: In Notes Mode without an AI key, Google `gtx` and MyMemory public endpoints may be rate-limited under heavy traffic.
 
 ---
 
